@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
@@ -95,6 +96,22 @@ class ExtensionInstaller(
                     tmpFile.delete()
                     throw Exception("Extension isn't signed with the key of ${extension.store.name}")
                 }
+
+                // SY -->
+                // Available rows rewrite pkgName to "<pkg>-<sourceId>", so look up the apk's own package
+                val installedPackageInfo = ExtensionLoader.getExtensionPackageInfoFromPkgName(
+                    context,
+                    packageInfo.packageName,
+                )
+                if (installedPackageInfo != null) {
+                    val apkVersionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+                    val installedVersionCode = PackageInfoCompat.getLongVersionCode(installedPackageInfo)
+                    if (apkVersionCode < installedVersionCode) {
+                        tmpFile.delete()
+                        throw Exception("Downgrading isn't allowed")
+                    }
+                }
+                // SY <--
 
                 ensureActive()
                 step.value = InstallStep.Installing
