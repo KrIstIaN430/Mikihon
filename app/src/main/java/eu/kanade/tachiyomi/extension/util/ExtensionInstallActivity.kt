@@ -26,8 +26,10 @@ class ExtensionInstallActivity : Activity() {
     private var hasIgnoredResult = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // SY -->
         appGraph.inject(this)
+        // SY <--
+        super.onCreate(savedInstanceState)
 
         @Suppress("DEPRECATION")
         val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE)
