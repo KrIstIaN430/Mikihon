@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import logcat.LogPriority
@@ -138,6 +139,14 @@ class ExtensionInstaller(
                 step.value = InstallStep.Installing
                 installApk(downloadId, tmpFile, packageInfo, isUpdateForPrivatelyInstalled)
             } catch (e: Exception) {
+                // SY -->
+                // A cancel interrupts the body read, and okio reports that as InterruptedIOException
+                if (!isActive) {
+                    val replacedByNewAttempt = activeSteps[downloadId].let { it != null && it !== step }
+                    if (!replacedByNewAttempt) tmpFile.delete()
+                }
+                ensureActive()
+                // SY <--
                 if (e is CancellationException) throw e
                 logcat(LogPriority.INFO, e)
                 // SY -->
