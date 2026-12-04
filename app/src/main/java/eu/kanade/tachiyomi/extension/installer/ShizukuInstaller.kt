@@ -14,6 +14,7 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.extension.model.InstallStep
+import eu.kanade.tachiyomi.extension.util.ExtensionInstallFailure
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,9 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
                 continueQueue(InstallStep.Installed)
             } else {
                 logcat(LogPriority.INFO) { "Shizuku failed to install $packageName ($status): $message" }
+                // SY -->
+                reportFailure(ExtensionInstallFailure.fromPackageInstallerStatus(status, message))
+                // SY <--
                 continueQueue(InstallStep.Error)
             }
         }
@@ -126,6 +130,9 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
                 service.contentResolver.delete(entry.uri, null, null)
             } catch (e: Exception) {
                 logcat(LogPriority.INFO, e) { "Failed to install extension ${entry.downloadId} ${entry.uri}" }
+                // SY -->
+                reportFailure(ExtensionInstallFailure.from(e))
+                // SY <--
                 continueQueue(InstallStep.Error)
             }
         }

@@ -69,16 +69,28 @@ internal object ExtensionLoader {
         val currentExtension = getExtensionPackageInfoFromPkgName(context, extension.packageName)
 
         if (currentExtension != null) {
-            check(
-                PackageInfoCompat.getLongVersionCode(extension) >=
-                    PackageInfoCompat.getLongVersionCode(currentExtension),
-            ) { "The installed version is newer, and downgrading isn't allowed" }
+            // SY -->
+            if (
+                PackageInfoCompat.getLongVersionCode(extension) <
+                PackageInfoCompat.getLongVersionCode(currentExtension)
+            ) {
+                throw ExtensionInstallFailureException(
+                    ExtensionInstallFailure.Downgrade,
+                    "The installed version is newer, and downgrading isn't allowed",
+                )
+            }
+            // SY <--
 
             val extensionSignatures = getSignatures(extension)
             check(!extensionSignatures.isNullOrEmpty()) { "The extension isn't signed" }
-            check(extensionSignatures.containsAll(getSignatures(currentExtension)!!)) {
-                "It isn't signed with the same key as the installed extension"
+            // SY -->
+            if (!extensionSignatures.containsAll(getSignatures(currentExtension)!!)) {
+                throw ExtensionInstallFailureException(
+                    ExtensionInstallFailure.SignatureConflict,
+                    "It isn't signed with the same key as the installed extension",
+                )
             }
+            // SY <--
         }
 
         val target = File(getPrivateExtensionDir(context), "${extension.packageName}.$PRIVATE_EXTENSION_EXTENSION")

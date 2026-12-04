@@ -13,6 +13,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentSanitizer
 import eu.kanade.tachiyomi.extension.model.InstallStep
+import eu.kanade.tachiyomi.extension.util.ExtensionInstallFailure
 import eu.kanade.tachiyomi.util.lang.use
 import eu.kanade.tachiyomi.util.system.getParcelableExtraCompat
 import eu.kanade.tachiyomi.util.system.getUriSize
@@ -54,6 +55,9 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
                         logcat(LogPriority.INFO) {
                             "The system installer asked for an action it didn't provide: $intent"
                         }
+                        // SY -->
+                        reportFailure(ExtensionInstallFailure.Other(null))
+                        // SY <--
                         continueQueue(InstallStep.Error)
                         return
                     }
@@ -66,6 +70,9 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
                         activeSession?.let { (_, sessionId) ->
                             runCatching { packageInstaller.abandonSession(sessionId) }
                         }
+                        // SY -->
+                        reportFailure(ExtensionInstallFailure.NoConfirmation)
+                        // SY <--
                         continueQueue(InstallStep.Error)
                     }
                 }
@@ -79,6 +86,10 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
                             PackageInstaller.EXTRA_STATUS_MESSAGE,
                         )}"
                     }
+                    // SY -->
+                    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    reportFailure(ExtensionInstallFailure.fromPackageInstallerStatus(status, message))
+                    // SY <--
                     continueQueue(InstallStep.Error)
                 }
             }
@@ -129,7 +140,12 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
                     // Already abandoned when the entry was cancelled mid-copy
                     runCatching { packageInstaller.abandonSession(sessionId) }
                 }
-                if (getActiveEntry() == entry) continueQueue(InstallStep.Error)
+                // SY -->
+                if (getActiveEntry() == entry) {
+                    reportFailure(ExtensionInstallFailure.from(e))
+                    continueQueue(InstallStep.Error)
+                }
+                // SY <--
             }
         }
     }

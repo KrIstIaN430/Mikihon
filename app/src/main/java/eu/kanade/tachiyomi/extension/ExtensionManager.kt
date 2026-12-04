@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.extension.api.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.extension.model.InstallStep
+import eu.kanade.tachiyomi.extension.util.ExtensionInstallFailure
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallReceiver
 import eu.kanade.tachiyomi.extension.util.ExtensionInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
@@ -359,6 +360,12 @@ class ExtensionManager(
     fun updateInstallStep(downloadId: Long, step: InstallStep) {
         installer.updateInstallStep(downloadId, step)
     }
+
+    // SY -->
+    fun reportInstallFailure(downloadId: Long, failure: ExtensionInstallFailure) {
+        installer.reportFailure(downloadId, failure)
+    }
+    // SY <--
 
     /**
      * Uninstalls the extension that matches the given package name.

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.util
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
@@ -16,8 +17,10 @@ import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +33,9 @@ import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.sy.SYMR
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -49,6 +54,11 @@ class ExtensionInstaller(
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val activeSteps = ConcurrentHashMap<Long, MutableStateFlow<InstallStep>>()
+
+    // SY -->
+    private val activeNames = ConcurrentHashMap<Long, String>()
+    // SY <--
+
     private val extensionInstaller = basePreferences.extensionInstaller
 
     private val httpClient: OkHttpClient by lazy { networkHelper.client }
@@ -69,6 +79,9 @@ class ExtensionInstaller(
 
         val step = MutableStateFlow<InstallStep>(InstallStep.Pending)
         activeSteps[downloadId] = step
+        // SY -->
+        activeNames[downloadId] = extension.name
+        // SY <--
 
         val job = scope.launch {
             val tmpFile = File(context.cacheDir, "extension_${extension.pkgName}.apk")
@@ -94,7 +107,12 @@ class ExtensionInstaller(
                     ?.takeIf { extension.store.signingKey in ExtensionLoader.getSignatures(it).orEmpty() }
                 if (packageInfo == null) {
                     tmpFile.delete()
-                    throw Exception("Extension isn't signed with the key of ${extension.store.name}")
+                    // SY -->
+                    throw ExtensionInstallFailureException(
+                        ExtensionInstallFailure.StoreKeyMismatch(extension.store.name),
+                        "Extension isn't signed with the key of ${extension.store.name}",
+                    )
+                    // SY <--
                 }
 
                 // SY -->
@@ -108,7 +126,10 @@ class ExtensionInstaller(
                     val installedVersionCode = PackageInfoCompat.getLongVersionCode(installedPackageInfo)
                     if (apkVersionCode < installedVersionCode) {
                         tmpFile.delete()
-                        throw Exception("Downgrading isn't allowed")
+                        throw ExtensionInstallFailureException(
+                            ExtensionInstallFailure.Downgrade,
+                            "Downgrading isn't allowed",
+                        )
                     }
                 }
                 // SY <--
@@ -119,6 +140,9 @@ class ExtensionInstaller(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 logcat(LogPriority.INFO, e)
+                // SY -->
+                reportFailure(downloadId, ExtensionInstallFailure.from(e))
+                // SY <--
                 step.value = InstallStep.Error
             }
         }
@@ -129,6 +153,9 @@ class ExtensionInstaller(
             .onCompletion {
                 activeJobs.remove(extension.pkgName)
                 activeSteps.remove(downloadId)
+                // SY -->
+                activeNames.remove(downloadId)
+                // SY <--
                 job.cancel()
             }
     }
@@ -183,6 +210,9 @@ class ExtensionInstaller(
             updateInstallStep(downloadId, InstallStep.Installed)
         } catch (e: Exception) {
             logcat(LogPriority.INFO, e) { "Failed to install extension privately" }
+            // SY -->
+            reportFailure(downloadId, ExtensionInstallFailure.from(e))
+            // SY <--
             updateInstallStep(downloadId, InstallStep.Error)
         }
 
@@ -223,6 +253,18 @@ class ExtensionInstaller(
     fun updateInstallStep(downloadId: Long, step: InstallStep) {
         activeSteps[downloadId]?.let { it.value = step }
     }
+
+    // SY -->
+    // Call before setting InstallStep.Error: a completed step is ignored
+    fun reportFailure(downloadId: Long, failure: ExtensionInstallFailure) {
+        val step = activeSteps[downloadId]?.value ?: return
+        if (step.isCompleted()) return
+        val name = activeNames[downloadId] ?: return
+
+        val text = context.stringResource(SYMR.strings.ext_install_failed, name, failure.message(context))
+        scope.launch(Dispatchers.Main) { context.toast(text, Toast.LENGTH_LONG) }
+    }
+    // SY <--
 
     companion object {
         const val APK_MIME = "application/vnd.android.package-archive"

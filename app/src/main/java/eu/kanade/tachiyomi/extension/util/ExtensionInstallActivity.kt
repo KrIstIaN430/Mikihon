@@ -56,7 +56,7 @@ class ExtensionInstallActivity : Activity() {
             return
         }
         if (requestCode == INSTALL_REQUEST_CODE) {
-            checkInstallationResult(resultCode)
+            checkInstallationResult(resultCode, /* SY --> */ data /* SY <-- */)
         }
         finish()
     }
@@ -64,7 +64,7 @@ class ExtensionInstallActivity : Activity() {
     override fun onStart() {
         super.onStart()
         if (hasIgnoredResult) {
-            checkInstallationResult(RESULT_CANCELED)
+            checkInstallationResult(RESULT_CANCELED, /* SY --> */ null /* SY <-- */)
             finish()
         }
     }
@@ -74,13 +74,20 @@ class ExtensionInstallActivity : Activity() {
         intent.data?.let { contentResolver.delete(it, null, null) }
     }
 
-    private fun checkInstallationResult(resultCode: Int) {
+    private fun checkInstallationResult(resultCode: Int, /* SY --> */ data: Intent? /* SY <-- */) {
         val downloadId = intent.extras!!.getLong(ExtensionInstaller.EXTRA_DOWNLOAD_ID)
         val newStep = when (resultCode) {
             RESULT_OK -> InstallStep.Installed
             RESULT_CANCELED -> InstallStep.Idle
             else -> {
                 logcat(LogPriority.INFO) { "The installer reported a failure ($resultCode)" }
+                // SY -->
+                val installResult = data?.getIntExtra(EXTRA_INSTALL_RESULT, 0)?.takeIf { it != 0 }
+                extensionManager.reportInstallFailure(
+                    downloadId,
+                    ExtensionInstallFailure.fromLegacyInstallResult(installResult),
+                )
+                // SY <--
                 InstallStep.Error
             }
         }
@@ -89,3 +96,8 @@ class ExtensionInstallActivity : Activity() {
 }
 
 private const val INSTALL_REQUEST_CODE = 500
+
+// SY -->
+// Intent.EXTRA_INSTALL_RESULT is a hidden system API; the installer puts a PackageManager.INSTALL_FAILED_* code in it
+private const val EXTRA_INSTALL_RESULT = "android.intent.extra.INSTALL_RESULT"
+// SY <--

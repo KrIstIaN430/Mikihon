@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.annotation.CallSuper
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.InstallStep
+import eu.kanade.tachiyomi.extension.util.ExtensionInstallFailure
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
@@ -113,12 +114,23 @@ abstract class Installer(private val service: Service) {
         val remaining = synchronized(queue) { queue.toList().also { queue.clear() } }
         remaining.forEach {
             logcat(LogPriority.INFO) { "The installer stopped before installing ${it.downloadId}" }
+            // SY -->
+            extensionManager.reportInstallFailure(it.downloadId, ExtensionInstallFailure.InstallerStopped)
+            // SY <--
             extensionManager.updateInstallStep(it.downloadId, InstallStep.Error)
         }
         waitingInstall.store(null)
     }
 
     protected fun getActiveEntry(): Entry? = waitingInstall.load()
+
+    // SY -->
+    // Call before continueQueue, which clears the active entry and completes its step
+    protected fun reportFailure(failure: ExtensionInstallFailure) {
+        val activeEntry = getActiveEntry() ?: return
+        extensionManager.reportInstallFailure(activeEntry.downloadId, failure)
+    }
+    // SY <--
 
     /**
      * Cancels queue for the provided download ID if exists.
