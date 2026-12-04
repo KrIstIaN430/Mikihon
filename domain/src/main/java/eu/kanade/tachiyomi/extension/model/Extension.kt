@@ -41,7 +41,7 @@ sealed interface Extension {
         fun findUpdate(available: Collection<Available>): Available? {
             val installedLibVersion = libVersion
             return findListing(available)?.takeIf {
-                it.versionCode > versionCode || (installedLibVersion != null && it.libVersion > installedLibVersion)
+                it.versionCode > versionCode || (/* SY --> */ it.versionCode == versionCode && /* SY <-- */ installedLibVersion != null && it.libVersion > installedLibVersion)
             }
         }
     }
