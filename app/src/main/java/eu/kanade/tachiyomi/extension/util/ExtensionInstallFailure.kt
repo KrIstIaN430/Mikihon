@@ -27,6 +27,9 @@ sealed interface ExtensionInstallFailure {
     /** The system installer activity couldn't be started for a legacy install. */
     data object SystemInstallerUnavailable : ExtensionInstallFailure
 
+    /** Shizuku's user service wasn't connected when the install ran. */
+    data object ShizukuUnavailable : ExtensionInstallFailure
+
     data class Other(val detail: String?) : ExtensionInstallFailure
 
     companion object {
@@ -81,6 +84,7 @@ fun ExtensionInstallFailure.message(context: Context): String {
             context.stringResource(SYMR.strings.ext_install_failed_installer_stopped)
         ExtensionInstallFailure.SystemInstallerUnavailable ->
             context.stringResource(SYMR.strings.ext_install_failed_system_installer)
+        ExtensionInstallFailure.ShizukuUnavailable -> context.stringResource(SYMR.strings.ext_install_failed_shizuku)
         is ExtensionInstallFailure.Other -> if (detail.isNullOrBlank()) {
             context.stringResource(SYMR.strings.ext_install_failed_unknown)
         } else {

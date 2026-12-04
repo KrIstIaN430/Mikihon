@@ -124,8 +124,19 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
         super.processEntry(entry)
         scope.launch {
             try {
+                // SY -->
+                // Read once: onServiceDisconnected can clear it on the main thread between check and call
+                val shell = shellInterface
+                if (shell == null) {
+                    logcat(LogPriority.INFO) { "Shizuku's service isn't connected, can't install ${entry.downloadId}" }
+                    service.contentResolver.delete(entry.uri, null, null)
+                    reportFailure(ExtensionInstallFailure.ShizukuUnavailable)
+                    continueQueue(InstallStep.Error)
+                    return@launch
+                }
+                // SY <--
                 service.contentResolver.openAssetFileDescriptor(entry.uri, "r").use {
-                    shellInterface?.install(it, statusIntent.intentSender)
+                    /* SY --> */ shell /* SY <-- */.install(it, statusIntent.intentSender)
                 }
                 service.contentResolver.delete(entry.uri, null, null)
             } catch (e: Exception) {
