@@ -431,6 +431,20 @@ When this option is disabled, the gestures still work the same way, but those in
     <!-- Extension section -->
     <string name="ext_redundant">Redundant</string>
     <string name="redundant_extension_message">This extension is redundant and will not be used inside this version of Tachiyomi.</string>
+    <string name="ext_install_failed">Couldn\'t install %1$s: %2$s</string>
+    <string name="ext_install_failed_signature">signed with a different key. Uninstall it first.</string>
+    <string name="ext_install_failed_downgrade">the installed version is newer.</string>
+    <string name="ext_install_failed_store_key">not signed by %1$s.</string>
+    <string name="ext_install_failed_incompatible">not compatible with this device.</string>
+    <string name="ext_install_failed_invalid">the downloaded file is invalid.</string>
+    <string name="ext_install_failed_storage">not enough storage.</string>
+    <string name="ext_install_failed_blocked">blocked by the device.</string>
+    <string name="ext_install_failed_no_confirmation">nothing can confirm the install. Try another installer.</string>
+    <string name="ext_install_failed_installer_stopped">the installer stopped before the install finished.</string>
+    <string name="ext_install_failed_other">%1$s</string>
+    <string name="ext_install_failed_unknown">no reason given. See the debug log.</string>
+    <string name="ext_install_failed_system_installer">the system installer can\'t be opened. Try another installer.</string>
+    <string name="ext_install_failed_shizuku">Shizuku isn\'t connected. Check that it\'s running, then retry.</string>
 
     <!-- Migration -->
     <string name="migration">Migration</string>
