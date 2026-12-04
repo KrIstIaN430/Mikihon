@@ -24,6 +24,13 @@ abstract class Installer(private val service: Service) {
 
     private var waitingInstall = AtomicReference<Entry?>(null)
 
+    // SY -->
+
+    /** The active entry whose cancel waits for its result. Compared by identity: a retry queues an equal [Entry]. */
+    @Volatile
+    private var cancelRequested: Entry? = null
+    // SY <--
+
     // Guarded by itself: cancellation comes from any thread, not only main
     private val queue = Collections.synchronizedList(mutableListOf<Entry>())
 
@@ -119,6 +126,16 @@ abstract class Installer(private val service: Service) {
             // SY <--
             extensionManager.updateInstallStep(it.downloadId, InstallStep.Error)
         }
+        // SY -->
+        // The same claim continueQueue makes, so only one of them ends the entry
+        val activeEntry = waitingInstall.exchange(null)
+        if (activeEntry != null && activeEntry !== cancelRequested) {
+            logcat(LogPriority.INFO) { "The installer stopped while installing ${activeEntry.downloadId}" }
+            // Before the step update: reportFailure ignores a completed install
+            extensionManager.reportInstallFailure(activeEntry.downloadId, ExtensionInstallFailure.InstallerStopped)
+            extensionManager.updateInstallStep(activeEntry.downloadId, InstallStep.Error)
+        }
+        // SY <--
         waitingInstall.store(null)
     }
 
@@ -143,6 +160,9 @@ abstract class Installer(private val service: Service) {
         val toCancel = synchronized(queue) { queue.find { it.downloadId == downloadId } }
             ?: waitingInstall?.takeIf { it.downloadId == downloadId }
             ?: return
+        // SY -->
+        if (toCancel === waitingInstall) cancelRequested = toCancel
+        // SY <--
         if (cancelEntry(toCancel)) {
             queue.remove(toCancel)
             if (waitingInstall == toCancel) {

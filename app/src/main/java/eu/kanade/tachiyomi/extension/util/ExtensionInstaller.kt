@@ -259,7 +259,8 @@ class ExtensionInstaller(
     fun reportFailure(downloadId: Long, failure: ExtensionInstallFailure) {
         val step = activeSteps[downloadId]?.value ?: return
         if (step.isCompleted()) return
-        val name = activeNames[downloadId] ?: return
+        // Taken so a second reporter for the same attempt stays silent; downloadAndInstall puts it back
+        val name = activeNames.remove(downloadId) ?: return
 
         val text = context.stringResource(SYMR.strings.ext_install_failed, name, failure.message(context))
         scope.launch(Dispatchers.Main) { context.toast(text, Toast.LENGTH_LONG) }

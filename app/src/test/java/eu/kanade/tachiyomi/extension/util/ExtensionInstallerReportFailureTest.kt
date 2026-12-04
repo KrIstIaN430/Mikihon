@@ -94,6 +94,36 @@ class ExtensionInstallerReportFailureTest {
         verify(exactly = 1) { context.toast(text, Toast.LENGTH_LONG, any()) }
     }
 
+    @Test
+    fun `a second report for the same attempt shows no toast`() {
+        startAttempt()
+
+        installer.reportFailure(downloadId, ExtensionInstallFailure.Other("binder died"))
+        installer.reportFailure(downloadId, ExtensionInstallFailure.InstallerStopped)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val reason = resolved(SYMR.strings.ext_install_failed_other, "binder died")
+        val text = resolved(SYMR.strings.ext_install_failed, extension.name, reason)
+        verify(exactly = 1) { any<Context>().toast(any<String>(), any(), any()) }
+        verify(exactly = 1) { context.toast(text, Toast.LENGTH_LONG, any()) }
+    }
+
+    @Test
+    fun `a new attempt for the same extension reports again`() {
+        startAttempt()
+        installer.reportFailure(downloadId, ExtensionInstallFailure.Downgrade)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        startAttempt()
+        installer.reportFailure(downloadId, ExtensionInstallFailure.InstallerStopped)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val reason = resolved(SYMR.strings.ext_install_failed_installer_stopped)
+        val text = resolved(SYMR.strings.ext_install_failed, extension.name, reason)
+        verify(exactly = 2) { any<Context>().toast(any<String>(), any(), any()) }
+        verify(exactly = 1) { context.toast(text, Toast.LENGTH_LONG, any()) }
+    }
+
     /**
      * Registers an active attempt without running its download: the job is queued on the
      * unadvanced test dispatcher and cancelled before it starts, which leaves the step at Pending.
