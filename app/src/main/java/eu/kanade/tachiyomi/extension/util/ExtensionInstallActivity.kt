@@ -7,7 +7,6 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.util.system.hasMiuiPackageInstaller
-import eu.kanade.tachiyomi.util.system.toast
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
@@ -46,7 +45,13 @@ class ExtensionInstallActivity : Activity() {
         } catch (error: Exception) {
             // Either install package can't be found (probably bots) or there's a security exception
             // with the download manager. Nothing we can workaround.
-            toast(error.message)
+            // SY -->
+            logcat(LogPriority.INFO, error) { "Couldn't start the system installer" }
+            val downloadId = intent.extras!!.getLong(ExtensionInstaller.EXTRA_DOWNLOAD_ID)
+            extensionManager.reportInstallFailure(downloadId, ExtensionInstallFailure.SystemInstallerUnavailable)
+            extensionManager.updateInstallStep(downloadId, InstallStep.Error)
+            finish()
+            // SY <--
         }
     }
 

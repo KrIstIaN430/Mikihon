@@ -24,6 +24,9 @@ sealed interface ExtensionInstallFailure {
     /** The installer service stopped before the install of a queued or active entry ended. */
     data object InstallerStopped : ExtensionInstallFailure
 
+    /** The system installer activity couldn't be started for a legacy install. */
+    data object SystemInstallerUnavailable : ExtensionInstallFailure
+
     data class Other(val detail: String?) : ExtensionInstallFailure
 
     companion object {
@@ -76,6 +79,8 @@ fun ExtensionInstallFailure.message(context: Context): String {
             context.stringResource(SYMR.strings.ext_install_failed_no_confirmation)
         ExtensionInstallFailure.InstallerStopped ->
             context.stringResource(SYMR.strings.ext_install_failed_installer_stopped)
+        ExtensionInstallFailure.SystemInstallerUnavailable ->
+            context.stringResource(SYMR.strings.ext_install_failed_system_installer)
         is ExtensionInstallFailure.Other -> if (detail.isNullOrBlank()) {
             context.stringResource(SYMR.strings.ext_install_failed_unknown)
         } else {

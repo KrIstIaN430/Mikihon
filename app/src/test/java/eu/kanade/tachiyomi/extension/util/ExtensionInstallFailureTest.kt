@@ -134,6 +134,8 @@ class ExtensionInstallFailureTest {
             ExtensionInstallFailure.NoConfirmation to resolved(SYMR.strings.ext_install_failed_no_confirmation),
             ExtensionInstallFailure.InstallerStopped to
                 resolved(SYMR.strings.ext_install_failed_installer_stopped),
+            ExtensionInstallFailure.SystemInstallerUnavailable to
+                resolved(SYMR.strings.ext_install_failed_system_installer),
             ExtensionInstallFailure.Other("details") to resolved(SYMR.strings.ext_install_failed_other, "details"),
             ExtensionInstallFailure.Other(null) to resolved(SYMR.strings.ext_install_failed_unknown),
             ExtensionInstallFailure.Other("  ") to resolved(SYMR.strings.ext_install_failed_unknown),
@@ -158,6 +160,7 @@ class ExtensionInstallFailureTest {
             SYMR.strings.ext_install_failed_blocked,
             SYMR.strings.ext_install_failed_no_confirmation,
             SYMR.strings.ext_install_failed_installer_stopped,
+            SYMR.strings.ext_install_failed_system_installer,
             SYMR.strings.ext_install_failed_other,
             SYMR.strings.ext_install_failed_unknown,
         )
