@@ -317,14 +317,17 @@ class MainActivity : BaseActivity() {
                         // SY -->
                         initWhenIdle {
                             // Upload settings
-                            if (exhPreferences.enableExhentai.get() &&
+                            if (exhPreferences.isHentaiEnabled.get() &&
+                                exhPreferences.enableExhentai.get() &&
                                 exhPreferences.exhShowSettingsUploadWarning.get()
                             ) {
                                 runExhConfigureDialog = true
                             }
                             // Scheduler uploader job if required
 
-                            EHentaiUpdateWorker.scheduleBackground(this@MainActivity)
+                            if (exhPreferences.isHentaiEnabled.get()) {
+                                EHentaiUpdateWorker.scheduleBackground(this@MainActivity)
+                            }
                         }
                         // SY <--
                     }

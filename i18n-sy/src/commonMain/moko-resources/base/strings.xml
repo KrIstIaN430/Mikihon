@@ -17,6 +17,7 @@
     <!-- Subsections -->
     <string name="pref_category_all_sources">All Sources</string>
     <string name="pref_category_eh">E-Hentai</string>
+    <string name="pref_enable_eh">Enable E-Hentai and ExHentai</string>
     <string name="pref_category_fork">Fork Settings</string>
     <string name="pref_category_mangadex">MangaDex</string>
     <string name="pref_ehentai_summary">E/ExHentai login, gallery sync</string>

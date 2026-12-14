@@ -50,6 +50,9 @@ import exh.eh.EHentaiUpdaterStats
 import exh.metadata.metadata.EHentaiSearchMetadata
 import exh.metadata.metadata.raiseMetadata
 import exh.metadata.metadata.syMetadata
+import exh.source.BlacklistedSources
+import exh.source.EH_SOURCE_ID
+import exh.source.EXH_SOURCE_ID
 import exh.source.ExhPreferences
 import exh.ui.login.EhLoginActivity
 import exh.util.nullIfBlank
@@ -91,9 +94,6 @@ data object SettingsEhScreen : SearchableSettings {
     override fun getTitleRes() = SYMR.strings.pref_category_eh
 
     @Composable
-    override fun isEnabled(): Boolean = LocalContext.current.appGraph.exhPreferences.isHentaiEnabled.get()
-
-    @Composable
     fun Reconfigure(
         exhPreferences: ExhPreferences,
         openWarnConfigureDialogController: () -> Unit,
@@ -132,6 +132,7 @@ data object SettingsEhScreen : SearchableSettings {
         val deleteFavoriteEntries: DeleteFavoriteEntries = remember { context.appGraph.deleteFavoriteEntries }
         val getExhFavoriteMangaWithMetadata: GetExhFavoriteMangaWithMetadata = remember { context.appGraph.getExhFavoriteMangaWithMetadata }
         val exhentaiEnabled by exhPreferences.enableExhentai.collectAsState()
+        val hentaiEnabled by exhPreferences.isHentaiEnabled.collectAsState()
         var runConfigureDialog by remember { mutableStateOf(false) }
         val openWarnConfigureDialogController = { runConfigureDialog = true }
 
@@ -139,45 +140,77 @@ data object SettingsEhScreen : SearchableSettings {
 
         ConfigureExhDialog(run = runConfigureDialog, onRunning = { runConfigureDialog = false })
 
-        return listOf(
-            Preference.PreferenceGroup(
-                stringResource(SYMR.strings.ehentai_prefs_account_settings),
-                preferenceItems = listOf(
-                    getLoginPreference(exhPreferences, openWarnConfigureDialogController),
-                    useHentaiAtHome(exhentaiEnabled, exhPreferences),
-                    useJapaneseTitle(exhentaiEnabled, exhPreferences),
-                    useOriginalImages(exhentaiEnabled, exhPreferences),
-                    watchedTags(exhentaiEnabled),
-                    tagFilterThreshold(exhentaiEnabled, exhPreferences),
-                    tagWatchingThreshold(exhentaiEnabled, exhPreferences),
-                    settingsLanguages(exhentaiEnabled, exhPreferences),
-                    enabledCategories(exhentaiEnabled, exhPreferences),
-                    watchedListDefaultState(exhentaiEnabled, exhPreferences),
-                    imageQuality(exhentaiEnabled, exhPreferences),
-                    enhancedEhentaiView(exhPreferences),
-                ),
-            ),
-            Preference.PreferenceGroup(
-                stringResource(SYMR.strings.favorites_sync),
-                preferenceItems = listOf(
-                    readOnlySync(exhPreferences),
-                    syncFavoriteNotes(),
-                    lenientSync(exhPreferences),
-                    forceSyncReset(deleteFavoriteEntries),
-                ),
-            ),
-            Preference.PreferenceGroup(
-                stringResource(SYMR.strings.gallery_update_checker),
-                preferenceItems = listOf(
-                    updateCheckerFrequency(exhPreferences),
-                    autoUpdateRequirements(exhPreferences),
-                    updaterStatistics(
-                        exhPreferences,
-                        getExhFavoriteMangaWithMetadata,
+        return buildList {
+            add(
+                Preference.PreferenceGroup(
+                    title = stringResource(SYMR.strings.pref_category_eh),
+                    preferenceItems = listOf(
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = exhPreferences.isHentaiEnabled,
+                            title = stringResource(SYMR.strings.pref_enable_eh),
+                            onValueChanged = { enabled ->
+                                if (enabled) {
+                                    BlacklistedSources.HIDDEN_SOURCES -= EH_SOURCE_ID
+                                    BlacklistedSources.HIDDEN_SOURCES -= EXH_SOURCE_ID
+                                    EHentaiUpdateWorker.scheduleBackground(context)
+                                } else {
+                                    BlacklistedSources.HIDDEN_SOURCES += EH_SOURCE_ID
+                                    BlacklistedSources.HIDDEN_SOURCES += EXH_SOURCE_ID
+                                    EHentaiUpdateWorker.cancelBackground(context)
+                                }
+                                true
+                            },
+                        ),
                     ),
                 ),
-            ),
-        )
+            )
+            if (!hentaiEnabled) {
+                return@buildList
+            }
+            add(
+                Preference.PreferenceGroup(
+                    stringResource(SYMR.strings.ehentai_prefs_account_settings),
+                    preferenceItems = listOf(
+                        getLoginPreference(exhPreferences, openWarnConfigureDialogController),
+                        useHentaiAtHome(exhentaiEnabled, exhPreferences),
+                        useJapaneseTitle(exhentaiEnabled, exhPreferences),
+                        useOriginalImages(exhentaiEnabled, exhPreferences),
+                        watchedTags(exhentaiEnabled),
+                        tagFilterThreshold(exhentaiEnabled, exhPreferences),
+                        tagWatchingThreshold(exhentaiEnabled, exhPreferences),
+                        settingsLanguages(exhentaiEnabled, exhPreferences),
+                        enabledCategories(exhentaiEnabled, exhPreferences),
+                        watchedListDefaultState(exhentaiEnabled, exhPreferences),
+                        imageQuality(exhentaiEnabled, exhPreferences),
+                        enhancedEhentaiView(exhPreferences),
+                    ),
+                ),
+            )
+            add(
+                Preference.PreferenceGroup(
+                    stringResource(SYMR.strings.favorites_sync),
+                    preferenceItems = listOf(
+                        readOnlySync(exhPreferences),
+                        syncFavoriteNotes(),
+                        lenientSync(exhPreferences),
+                        forceSyncReset(deleteFavoriteEntries),
+                    ),
+                ),
+            )
+            add(
+                Preference.PreferenceGroup(
+                    stringResource(SYMR.strings.gallery_update_checker),
+                    preferenceItems = listOf(
+                        updateCheckerFrequency(exhPreferences),
+                        autoUpdateRequirements(exhPreferences),
+                        updaterStatistics(
+                            exhPreferences,
+                            getExhFavoriteMangaWithMetadata,
+                        ),
+                    ),
+                ),
+            )
+        }
     }
 
     @Composable

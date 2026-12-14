@@ -20,6 +20,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
+import exh.source.ExhPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,6 +50,7 @@ fun MoreTab() {
         // SY -->
         showNavUpdates = viewModel.showNavUpdates,
         showNavHistory = viewModel.showNavHistory,
+        showEh = viewModel.showEh,
         // SY <--
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
@@ -78,6 +80,7 @@ class MoreViewModel(
     preferences: BasePreferences,
     // SY -->
     uiPreferences: UiPreferences,
+    exhPreferences: ExhPreferences,
     // SY <--
 ) : ViewModel() {
 
@@ -87,6 +90,7 @@ class MoreViewModel(
     // SY -->
     val showNavUpdates by uiPreferences.showNavUpdates.asState(viewModelScope)
     val showNavHistory by uiPreferences.showNavHistory.asState(viewModelScope)
+    val showEh by exhPreferences.isHentaiEnabled.asState(viewModelScope)
     // SY <--
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)

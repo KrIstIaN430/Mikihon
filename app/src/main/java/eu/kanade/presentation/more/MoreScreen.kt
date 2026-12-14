@@ -40,6 +40,7 @@ fun MoreScreen(
     // SY -->
     showNavUpdates: Boolean,
     showNavHistory: Boolean,
+    showEh: Boolean,
     // SY <--
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
@@ -155,12 +156,14 @@ fun MoreScreen(
                 )
             }
             // SY -->
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(SYMR.strings.eh_batch_add),
-                    icon = SYMaterialSymbols.AutoMirroredRounded.PlaylistAdd,
-                    onPreferenceClick = onClickBatchAdd,
-                )
+            if (showEh) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(SYMR.strings.eh_batch_add),
+                        icon = SYMaterialSymbols.AutoMirroredRounded.PlaylistAdd,
+                        onPreferenceClick = onClickBatchAdd,
+                    )
+                }
             }
             // SY <--
 
