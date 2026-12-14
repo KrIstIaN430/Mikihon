@@ -423,7 +423,7 @@
 
                 <data
                     android:host="mangadex-auth"
-                    android:scheme="tachiyomisy" />
+                    android:scheme="mikihon" />
             </intent-filter>
         </activity>
 

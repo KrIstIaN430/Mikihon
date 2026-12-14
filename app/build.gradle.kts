@@ -33,10 +33,10 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "eu.kanade.tachiyomi.sy"
+        applicationId = /* SY --> */ "eu.kanade.mikihon" /* SY <-- */
 
-        versionCode = 86
-        versionName = "1.13.2"
+        versionCode = /* SY --> */ 1 /* SY <-- */
+        versionName = /* SY --> */ "1.0.0" /* SY <-- */
 
         buildConfigField("String", "UPSTREAM_VERSION", """"0.21.3"""")
 
@@ -47,7 +47,9 @@ android {
 
     buildTypes {
         named("debug") {
-            applicationIdSuffix = ".debug"
+            // SY -->
+            // The installed id is eu.kanade.mikihon, with no .debug suffix.
+            // SY <--
             isPseudoLocalesEnabled = true
         }
         named("release") {
@@ -358,7 +360,7 @@ apollo {
             // Kitsu doesn't like requests without a UA
             headers.put(
                 "User-Agent",
-                "Mihon v${android.defaultConfig.versionName} (${android.defaultConfig.applicationId})",
+                /* SY --> */ "Mikihon v${android.defaultConfig.versionName} (${android.defaultConfig.applicationId})", /* SY <-- */
             )
             endpointUrl.set("https://kitsu.app/api/graphql")
             schemaFile.set(file("$srcDir/kitsu.graphqls"))
@@ -420,12 +422,9 @@ androidComponents {
         variant.buildConfigField("String", "COMMIT_SHA", latestCommitSha.map { "\"$it\"" })
         variant.buildConfigField("String", "BUILD_TIME", buildTime.map { "\"$it\"" })
 
-        if (isUnstableBuild) {
-            variant.outputs.forEach { output ->
-                val versionName = output.versionName.get()
-                output.versionName.set(latestCommitCount.map { "$versionName-$it" })
-            }
-        }
+        // SY -->
+        // versionName stays MAJOR.MINOR.PATCH. The commit count remains in BuildConfig.
+        // SY <--
     }
 
     onVariants { variant ->

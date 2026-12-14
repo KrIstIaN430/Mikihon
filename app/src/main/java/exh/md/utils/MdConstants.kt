@@ -24,8 +24,8 @@ object MdConstants {
     val mdAtHomeTokenLifespan = 5.minutes.inWholeMilliseconds
 
     object Login {
-        const val redirectUri = "tachiyomisy://mangadex-auth"
-        const val clientId = "tachiyomisy"
+        const val redirectUri = "mikihon://mangadex-auth"
+        const val clientId = "mikihon"
         const val authorizationCode = "authorization_code"
         const val refreshToken = "refresh_token"
 

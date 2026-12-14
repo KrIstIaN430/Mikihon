@@ -28,7 +28,7 @@ data class Release(
             else -> ""
         }
 
-        return assets.find { it.contains("TachiyomiSY$apkVariant-") } ?: assets[0]
+        return assets.find { it.contains("Mikihon$apkVariant.apk") } ?: assets[0]
     }
 
     /**

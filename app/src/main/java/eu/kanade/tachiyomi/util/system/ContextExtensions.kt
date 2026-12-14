@@ -65,7 +65,7 @@ fun Context.openInBrowser(url: String, forceDefaultBrowser: Boolean = false) {
 
 fun Context.openInBrowser(uri: Uri, forceDefaultBrowser: Boolean = false) {
     val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-        // Force default browser so that verified extensions don't re-open Tachiyomi
+        // Force default browser so that verified extensions don't re-open Mikihon
         if (forceDefaultBrowser) {
             defaultBrowserPackageName()?.let { setPackage(it) }
         }

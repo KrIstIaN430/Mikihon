@@ -437,7 +437,7 @@ When this option is disabled, the gestures still work the same way, but those in
 
     <!-- Extension section -->
     <string name="ext_redundant">Redundant</string>
-    <string name="redundant_extension_message">This extension is redundant and will not be used inside this version of Tachiyomi.</string>
+    <string name="redundant_extension_message">This extension is redundant and will not be used inside this version of Mikihon.</string>
     <string name="ext_install_failed">Couldn\'t install %1$s: %2$s</string>
     <string name="ext_install_failed_signature">signed with a different key. Uninstall it first.</string>
     <string name="ext_install_failed_downgrade">the installed version is newer.</string>

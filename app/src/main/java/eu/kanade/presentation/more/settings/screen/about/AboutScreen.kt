@@ -221,7 +221,7 @@ fun AboutScreen() {
                         label = "GitHub",
                         icon = SimpleIcons.Github,
                         // SY -->
-                        url = "https://github.com/jobobby04/tachiyomisy",
+                        url = "https://github.com/KrIstIaN430/Mikihon",
                         // SY <--
                     )
                 }

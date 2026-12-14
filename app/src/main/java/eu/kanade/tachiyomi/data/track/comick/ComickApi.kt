@@ -54,9 +54,9 @@ class ComickApi(
                 .header(
                     "User-Agent",
                     buildString {
-                        append(/* SY --> */"TachiyomiSY/v${BuildConfig.VERSION_NAME} " /* SY <-- */)
+                        append(/* SY --> */ "Mikihon/v${BuildConfig.VERSION_NAME} " /* SY <-- */)
                         append("(${BuildConfig.APPLICATION_ID}) ${BuildConfig.COMMIT_SHA}) ")
-                        append("(Android) (https://github.com/mihonapp/mihon)")
+                        append(/* SY --> */ "(Android) (https://github.com/KrIstIaN430/Mikihon)" /* SY <-- */)
                     },
                 )
                 .header("Accept", jsonMime.toString())

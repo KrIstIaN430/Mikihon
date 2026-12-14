@@ -42,10 +42,6 @@ class AppUpdateChecker(
 
 val GITHUB_REPO: String by lazy {
     // SY -->
-    if (isPreviewBuildType) {
-        "jobobby04/TachiyomiSYPreview"
-    } else {
-        "jobobby04/tachiyomiSY"
-    }
+    "KrIstIaN430/Mikihon"
     // SY <--
 }
