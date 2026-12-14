@@ -109,6 +109,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaUserInfoUpdate
 import tachiyomi.domain.manga.model.applyFilter
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.GetTracksPerManga
@@ -156,6 +157,7 @@ class LibraryViewModel(
     val favoritesSync: FavoritesSyncHelper,
     val recommendationSearch: RecommendationSearchHelper,
     private val context: Context,
+    private val mangaRepository: MangaRepository,
     // SY <--
 ) : ViewModel() {
 
@@ -200,8 +202,10 @@ class LibraryViewModel(
     val libraryPrefs = combine(
         libraryPreferences.groupLibraryBy.changes(),
         libraryPreferences.sortingMode.changes(),
-        ::Pair,
-    )
+        libraryPreferences.hiddenLibraryMangaIds.changes(),
+    ) { groupType, sortingMode, hiddenIds ->
+        Triple(groupType, sortingMode, hiddenIds)
+    }
     // SY <--
 
     // Tracks are only used by tracker filters and the tracker score sort, and loading every track is slow on
@@ -212,7 +216,7 @@ class LibraryViewModel(
         // SY -->
         libraryPrefs,
         // SY <--
-    ) { categories, trackingFilters, (groupType, sortingMode) ->
+    ) { categories, trackingFilters, (groupType, sortingMode, _) ->
         trackingFilters.values.any { it != TriState.DISABLED } ||
             categories.any { it.sort.type == LibrarySort.Type.TrackerMean } ||
             // SY -->
@@ -230,13 +234,14 @@ class LibraryViewModel(
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         // SY -->
-        combine(getLibraryItemPreferencesFlow(), libraryPrefs, ::Pair),
-
-    ) { searchQuery, categories, favorites, (tracksMap, trackingFilters), (itemPreferences, libraryPrefs) ->
-        val (groupType, sortingMode) = libraryPrefs
+        combine(getLibraryItemPreferencesFlow(), libraryPrefs, getHiddenFavoritesFlow(), ::Triple),
+    ) { searchQuery, categories, favorites, (tracksMap, trackingFilters), (itemPreferences, libraryPrefs, hiddenFromColumn) ->
+        val (groupType, sortingMode, hiddenIds) = libraryPrefs
+        val (availableToHide, hiddenByPreference) = favorites.partition { it.id.toString() !in hiddenIds }
+        val hiddenFavorites = (hiddenFromColumn + hiddenByPreference).distinctBy { it.id }
         // SY <--
         val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
-        val filteredFavorites = favorites
+        val filteredFavorites = availableToHide
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
             .let { libraryItems ->
                 if (searchQuery.isNullOrEmpty()) {
@@ -258,6 +263,8 @@ class LibraryViewModel(
             // SY -->
             groupType = groupType,
             sortingMode = sortingMode,
+            hiddenFavorites = hiddenFavorites,
+            availableToHide = availableToHide,
             // SY <--
         )
     }
@@ -301,6 +308,58 @@ class LibraryViewModel(
     val syncService = syncPreferences.syncService.changes()
         .map { it != 0 }
         .distinctUntilChanged()
+
+    val hiddenLibraryOpen = HiddenLibrarySession.open
+
+    val hiddenLibraryUnlocked = HiddenLibrarySession.unlocked
+
+    val hiddenLibraryLocked = HiddenLibrarySession.locked
+
+    val hiddenLibraryPinSet = MutableStateFlow(libraryPreferences.hiddenLibraryPinHash.get().isNotEmpty())
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ids = libraryPreferences.hiddenLibraryMangaIds.get().mapNotNull { it.toLongOrNull() }
+            if (ids.isNotEmpty()) {
+                mangaRepository.setMangaHidden(ids, true)
+                libraryPreferences.hiddenLibraryMangaIds.set(emptySet())
+            }
+        }
+    }
+
+    fun openHiddenLibrary() {
+        HiddenLibrarySession.show()
+    }
+
+    fun closeHiddenLibrary() {
+        HiddenLibrarySession.dismiss()
+    }
+
+    fun unlockHiddenLibrary(pin: String): Boolean {
+        return HiddenLibrarySession.unlock(pin, libraryPreferences::hiddenLibraryPinMatches)
+    }
+
+    fun saveHiddenLibraryPin(pin: String) {
+        libraryPreferences.saveHiddenLibraryPin(pin)
+        hiddenLibraryPinSet.value = true
+        HiddenLibrarySession.markUnlocked()
+    }
+
+    fun setMangaHidden(ids: Collection<Long>, hidden: Boolean) {
+        if (ids.isEmpty()) {
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            mangaRepository.setMangaHidden(ids, hidden)
+            if (!hidden) {
+                val updated = libraryPreferences.hiddenLibraryMangaIds.get().toMutableSet()
+                updated.removeAll(ids.map { it.toString() }.toSet())
+                libraryPreferences.hiddenLibraryMangaIds.set(updated)
+            }
+            selection.value = selection.value - ids.toSet()
+        }
+    }
+
     // SY <--
 
     val state: StateFlow<State> = combine(
@@ -634,9 +693,15 @@ class LibraryViewModel(
         }
     }
 
-    private fun getFavoritesFlow(): Flow<List<LibraryItem>> {
+    private fun getFavoritesFlow(): Flow<List<LibraryItem>> = libraryItems(getLibraryManga.subscribe())
+
+    // SY -->
+    private fun getHiddenFavoritesFlow(): Flow<List<LibraryItem>> = libraryItems(getLibraryManga.subscribeHidden())
+    // SY <--
+
+    private fun libraryItems(library: Flow<List<LibraryManga>>): Flow<List<LibraryItem>> {
         return combine(
-            getLibraryManga.subscribe(),
+            library,
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
         ) { libraryManga, preferences, _ ->
@@ -1372,6 +1437,8 @@ class LibraryViewModel(
         // SY -->
         val groupType: Int = LibraryGroup.BY_DEFAULT,
         val sortingMode: LibrarySort = LibrarySort.default,
+        val hiddenFavorites: List<LibraryItem> = emptyList(),
+        val availableToHide: List<LibraryItem> = emptyList(),
         // SY <--
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }

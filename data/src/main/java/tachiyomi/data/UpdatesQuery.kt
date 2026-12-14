@@ -143,6 +143,7 @@ class UpdatesQuery(
                         AND chapter.remote_scanlator = excluded_scanlator.scanlator
                     WHERE manga.source_id <> $MERGED_SOURCE_ID
                     AND chapter.state_date_fetch > manga.user_favorite_at
+                    AND manga.user_hidden = 0
 
                     UNION ALL
 
@@ -176,6 +177,7 @@ class UpdatesQuery(
                         AND chapter.remote_scanlator = excluded_scanlator.scanlator
                     WHERE manga.source_id = $MERGED_SOURCE_ID
                     AND chapter.state_date_fetch > manga.user_favorite_at
+                    AND manga.user_hidden = 0
                     AND (
                         base.sort_mode IN (0, 1)
                         OR (base.sort_mode = 2 AND (

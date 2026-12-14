@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,8 @@ import eu.kanade.domain.manga.model.PagePreview
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.library.components.HiddenLibraryLockScreen
+import eu.kanade.presentation.library.components.HiddenLibrarySecureScreen
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
@@ -40,6 +43,8 @@ import eu.kanade.tachiyomi.source.isLocalOrStub
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSearchEvent
 import eu.kanade.tachiyomi.ui.home.TabEvent
+import eu.kanade.tachiyomi.ui.library.HiddenLibrarySession
+import eu.kanade.tachiyomi.ui.library.hiddenLibraryPinMatches
 import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsDialog
 import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -120,8 +125,32 @@ fun MangaScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Mikihon -->
+    val hiddenLibraryOpen by HiddenLibrarySession.open.collectAsStateWithLifecycle()
+    val hiddenLibraryLocked by HiddenLibrarySession.locked.collectAsStateWithLifecycle()
+    val coverHidden = (state as? MangaViewModel.State.Success)?.manga?.userHidden == true || hiddenLibraryOpen
+    DisposableEffect(coverHidden) {
+        if (coverHidden) HiddenLibrarySession.enterCover()
+        onDispose {
+            if (coverHidden) HiddenLibrarySession.exitCover()
+        }
+    }
+    // Mikihon <--
+
+    if (coverHidden) {
+        HiddenLibrarySecureScreen()
+    }
+
     if (state is MangaViewModel.State.Loading) {
         LoadingScreen()
+        if (hiddenLibraryLocked && coverHidden) {
+            HiddenLibraryLockScreen(
+                onUnlock = { pin ->
+                    HiddenLibrarySession.unlock(pin, context.appGraph.libraryPreferences::hiddenLibraryPinMatches)
+                },
+                onLeave = HiddenLibrarySession::leaveToLibrary,
+            )
+        }
         return
     }
 
@@ -408,6 +437,15 @@ fun MangaScreen(
             excludedScanlators = successState.excludedScanlators,
             onDismissRequest = { showScanlatorsDialog = false },
             onConfirm = viewModel::setExcludedScanlators,
+        )
+    }
+
+    if (hiddenLibraryLocked && coverHidden) {
+        HiddenLibraryLockScreen(
+            onUnlock = { pin ->
+                HiddenLibrarySession.unlock(pin, context.appGraph.libraryPreferences::hiddenLibraryPinMatches)
+            },
+            onLeave = HiddenLibrarySession::leaveToLibrary,
         )
     }
 }

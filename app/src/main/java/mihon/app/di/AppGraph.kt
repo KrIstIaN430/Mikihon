@@ -73,6 +73,7 @@ import tachiyomi.domain.manga.interactor.DeleteFavoriteEntries
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetExhFavoriteMangaWithMetadata
 import tachiyomi.domain.manga.interactor.GetFavorites
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
@@ -172,6 +173,11 @@ interface AppGraph : ViewModelGraph {
 
     val getFavorites: GetFavorites
     val getCategories: GetCategories
+
+    // SY -->
+    val getLibraryManga: GetLibraryManga
+
+    // SY <--
     val resetViewerFlags: ResetViewerFlags
 
     // SY -->

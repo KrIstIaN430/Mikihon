@@ -25,6 +25,7 @@ import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.toHistoryUpdate
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.UpsertTrack
@@ -38,6 +39,9 @@ class MigrateMangaUseCase(
     private val sourceManager: SourceManager,
     private val downloadManager: DownloadManager,
     private val updateManga: UpdateManga,
+    // SY -->
+    private val mangaRepository: MangaRepository,
+    // SY <--
     private val getChaptersByMangaId: GetChaptersByMangaId,
     // SY -->
     private val getHistoryByMangaId: GetHistory,
@@ -179,6 +183,11 @@ class MigrateMangaUseCase(
             }
 
             updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
+            // SY -->
+            if (current.userHidden) {
+                mangaRepository.setMangaHidden(listOf(target.id), true)
+            }
+            // SY <--
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e

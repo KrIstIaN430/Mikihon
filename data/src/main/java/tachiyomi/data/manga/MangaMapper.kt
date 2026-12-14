@@ -42,6 +42,7 @@ object MangaMapper {
         userDescription: String?,
         userGenre: List<String>?,
         userStatus: Long?,
+        userHidden: Boolean,
         // SY <--
     ): Manga = Manga(
         id = id,
@@ -79,6 +80,7 @@ object MangaMapper {
         userDescription = userDescription,
         userGenre = userGenre,
         userStatus = userStatus,
+        userHidden = userHidden,
         // SY <--
     )
 
@@ -115,6 +117,7 @@ object MangaMapper {
         userDescription: String?,
         userGenre: List<String>?,
         userStatus: Long?,
+        userHidden: Boolean,
         // SY <--
         totalCount: Long,
         readCount: Double,
@@ -157,6 +160,7 @@ object MangaMapper {
             userDescription = userDescription,
             userGenre = userGenre,
             userStatus = userStatus,
+            userHidden = userHidden,
             // SY <--
         ),
         categories = categories.split(",").map { it.toLong() },
@@ -201,6 +205,7 @@ object MangaMapper {
         userDescription: String?,
         userGenre: List<String>?,
         userStatus: Long?,
+        userHidden: Boolean,
         // SY <--
         chapterCount: Long,
     ): MangaWithChapterCount = MangaWithChapterCount(
@@ -237,6 +242,7 @@ object MangaMapper {
             userDescription = userDescription,
             userGenre = userGenre,
             userStatus = userStatus,
+            userHidden = userHidden,
             // SY <--
         ),
         chapterCount = chapterCount,
@@ -276,6 +282,7 @@ object MangaMapper {
                 userDescription = libraryView.user_description,
                 userGenre = libraryView.user_genre,
                 userStatus = libraryView.user_status,
+                userHidden = libraryView.user_hidden,
             ),
             categories = libraryView.categories.split(",").map { it.toLong() },
             totalChapters = libraryView.totalCount,

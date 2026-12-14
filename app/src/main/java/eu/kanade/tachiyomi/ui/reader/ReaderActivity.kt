@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +76,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.manga.model.readingMode
+import eu.kanade.presentation.library.components.HiddenLibraryLockScreen
+import eu.kanade.presentation.library.components.HiddenLibrarySecureScreen
 import eu.kanade.presentation.reader.ChapterListDialog
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
@@ -94,6 +97,8 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.library.HiddenLibrarySession
+import eu.kanade.tachiyomi.ui.library.hiddenLibraryPinMatches
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Error
@@ -466,6 +471,37 @@ class ReaderActivity : BaseActivity() {
                 // SY <--
                 null -> {}
             }
+
+            // Mikihon -->
+            val hiddenLibraryOpen by HiddenLibrarySession.open.collectAsState()
+            val hiddenLibraryLocked by HiddenLibrarySession.locked.collectAsState()
+            val coverHidden = state.manga?.userHidden == true ||
+                state.mergedManga?.values?.any { it.userHidden } == true ||
+                hiddenLibraryOpen
+            DisposableEffect(coverHidden) {
+                if (coverHidden) HiddenLibrarySession.enterCover()
+                onDispose {
+                    if (coverHidden) HiddenLibrarySession.exitCover()
+                }
+            }
+            LaunchedEffect(hiddenLibraryLocked) {
+                if (hiddenLibraryLocked) isAutoScrolling = false
+            }
+            if (coverHidden) {
+                HiddenLibrarySecureScreen()
+            }
+            if (hiddenLibraryLocked && coverHidden) {
+                HiddenLibraryLockScreen(
+                    onUnlock = { pin ->
+                        HiddenLibrarySession.unlock(pin, graph.libraryPreferences::hiddenLibraryPinMatches)
+                    },
+                    onLeave = {
+                        HiddenLibrarySession.leaveToLibrary()
+                        finish()
+                    },
+                )
+            }
+            // Mikihon <--
         }
 
         if (!viewModel.hasValidArgs) {
@@ -791,6 +827,7 @@ class ReaderActivity : BaseActivity() {
      * [scope]'s frames in a long strip.
      */
     private fun onKeyEvent(event: KeyEvent, easing: ViewerEasing?, scope: CoroutineScope): Boolean {
+        if (HiddenLibrarySession.locked.value) return true
         val viewer = viewer ?: return false
         val navigation = settingsViewModel.navigation.value ?: return false
         val isUp = event.type == KeyEventType.KeyUp

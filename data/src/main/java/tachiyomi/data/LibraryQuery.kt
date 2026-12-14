@@ -44,17 +44,21 @@ private val mapper = { cursor: SqlCursor ->
         user_description = cursor.getString(28),
         user_genre = cursor.getString(29)?.let(StringListColumnAdapter::decode),
         user_status = cursor.getLong(30),
-        totalCount = cursor.getLong(31)!!,
-        readCount = cursor.getDouble(32)!!,
-        latestUpload = cursor.getLong(33)?.let(InstantColumnAdapter::decode),
-        chapterFetchedAt = cursor.getLong(34)?.let(InstantColumnAdapter::decode),
-        lastRead = cursor.getLong(35)?.let(InstantColumnAdapter::decode),
-        bookmarkCount = cursor.getDouble(36)!!,
-        categories = cursor.getString(37)!!,
+        user_hidden = cursor.getLong(31)!! == 1L,
+        totalCount = cursor.getLong(32)!!,
+        readCount = cursor.getDouble(33)!!,
+        latestUpload = cursor.getLong(34)?.let(InstantColumnAdapter::decode),
+        chapterFetchedAt = cursor.getLong(35)?.let(InstantColumnAdapter::decode),
+        lastRead = cursor.getLong(36)?.let(InstantColumnAdapter::decode),
+        bookmarkCount = cursor.getDouble(37)!!,
+        categories = cursor.getString(38)!!,
     )
 }
 
-fun getLibraryQuery(driver: SqlDriver, condition: String = "M.user_favorite_at IS NOT NULL"): LibraryQuery {
+fun getLibraryQuery(
+    driver: SqlDriver,
+    condition: String = "M.user_favorite_at IS NOT NULL AND M.user_hidden = 0",
+): LibraryQuery {
     return LibraryQuery(
         driver,
         condition,
@@ -63,7 +67,7 @@ fun getLibraryQuery(driver: SqlDriver, condition: String = "M.user_favorite_at I
 
 class LibraryQuery(
     val driver: SqlDriver,
-    val condition: String = "M.user_favorite_at IS NOT NULL",
+    val condition: String = "M.user_favorite_at IS NOT NULL AND M.user_hidden = 0",
 ) : ExecutableQuery<LibraryView>(mapper) {
 
     override fun <R> execute(mapper: (SqlCursor) -> QueryResult<R>): QueryResult<R> {

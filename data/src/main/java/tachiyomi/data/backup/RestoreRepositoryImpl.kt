@@ -127,6 +127,7 @@ class RestoreRepositoryImpl(
             userDescription = manga.userDescription,
             userGenre = manga.userGenre,
             userStatus = manga.userStatus,
+            userHidden = manga.userHidden,
             version = if (isSync) manga.version else dbManga.version,
             lastModifiedAt = if (isSync) manga.lastModifiedAt else dbManga.lastModifiedAt,
             // SY <--
@@ -165,6 +166,7 @@ class RestoreRepositoryImpl(
             userDescription = manga.userDescription,
             userGenre = manga.userGenre,
             userStatus = manga.userStatus,
+            userHidden = manga.userHidden,
             // SY <--
         )
         return manga
@@ -205,6 +207,7 @@ class RestoreRepositoryImpl(
             userDescription = manga.userDescription,
             userGenre = manga.userGenre,
             userStatus = manga.userStatus,
+            userHidden = manga.userHidden,
             // SY <--
         )
             .awaitAsOne()

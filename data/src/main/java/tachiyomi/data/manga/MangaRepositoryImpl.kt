@@ -101,6 +101,28 @@ class MangaRepositoryImpl(
         // SY <--
     }
 
+    // SY -->
+    override suspend fun getHiddenLibraryManga(): List<LibraryManga> {
+        return getLibraryQuery(driver, "M.user_favorite_at IS NOT NULL AND M.user_hidden = 1")
+            .awaitAsList()
+            .map(MangaMapper::mapLibraryView)
+    }
+
+    override fun getHiddenLibraryMangaAsFlow(): Flow<List<LibraryManga>> {
+        return database.libraryViewQueries
+            .library(MangaMapper::mapLibraryManga)
+            .subscribeToList()
+            .map { getHiddenLibraryManga() }
+    }
+
+    override suspend fun setMangaHidden(ids: Collection<Long>, hidden: Boolean) {
+        if (ids.isEmpty()) {
+            return
+        }
+        database.mangaQueries.setUserHidden(userHidden = hidden, ids = ids)
+    }
+    // SY <--
+
     override fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>> {
         return database.mangaQueries
             .getFavoriteBySourceId(sourceId, MangaMapper::mapManga)

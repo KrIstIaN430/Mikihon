@@ -27,7 +27,11 @@ JOIN (
     FROM history
     GROUP BY manga_id
 ) AS max_read
-ON chapter.manga_id = max_read.manga_id;
+ON chapter.manga_id = max_read.manga_id
+-- SY -->
+WHERE manga.user_hidden = 0
+-- SY <--
+;
 
 history:
 SELECT

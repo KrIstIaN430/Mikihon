@@ -73,6 +73,7 @@ class BackupManga(
     // skipping 803 due to using duplicate value in previous builds
     @ProtoNumber(804) var customDescription: String? = null,
     @ProtoNumber(805) var customGenre: List<String>? = null,
+    @ProtoNumber(806) var hidden: Boolean = false,
     // SY <--
 
 ) {
@@ -114,6 +115,7 @@ class BackupManga(
             userDescription = this@BackupManga.customDescription,
             userGenre = this@BackupManga.customGenre,
             userStatus = this@BackupManga.customStatus.takeUnless { it == 0 }?.toLong(),
+            userHidden = this@BackupManga.hidden,
             // SY <--
         )
     }

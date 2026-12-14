@@ -26,7 +26,7 @@ class SyncKnownFieldsTest {
                 "version" to 109, "notes" to 110, "initialized" to 111, "memo" to 112, "nextUpdate" to 113,
                 "mergedEntries" to 600, "flatMetadata" to 601, "customStatus" to 602, "customThumbnailUrl" to 603,
                 "mergeSettings" to 604, "customTitle" to 800, "customArtist" to 801, "customAuthor" to 802,
-                "customDescription" to 804, "customGenre" to 805,
+                "customDescription" to 804, "customGenre" to 805, "hidden" to 806,
             ),
             mangaFieldNumbers(),
         )
@@ -36,7 +36,7 @@ class SyncKnownFieldsTest {
     fun `with every option on the header lists every field the upload writes`() {
         assertEquals(
             "manga=1,2,3,4,5,6,7,8,9,13,14,16,17,18,100,101,103,104,105,106,108,109,110,111,112,113," +
-                "600,602,603,604,800,801,802,804,805",
+                "600,602,603,604,800,801,802,804,805,806",
             knownFieldsHeader(SyncSettings(), manga),
         )
     }
@@ -61,7 +61,7 @@ class SyncKnownFieldsTest {
     fun `categories turned off leave field 17 out of the header`() {
         assertEquals(
             "manga=1,2,3,4,5,6,7,8,9,13,14,16,18,100,101,103,104,105,106,108,109,110,111,112,113," +
-                "600,602,603,604,800,801,802,804,805",
+                "600,602,603,604,800,801,802,804,805,806",
             knownFieldsHeader(SyncSettings(categories = false), manga),
         )
     }
@@ -69,7 +69,7 @@ class SyncKnownFieldsTest {
     @Test
     fun `tracking and custom info turned off leave their fields out`() {
         assertEquals(
-            "manga=1,2,3,4,5,6,7,8,9,13,14,16,17,100,101,103,104,105,106,108,109,110,111,112,113,600,604",
+            "manga=1,2,3,4,5,6,7,8,9,13,14,16,17,100,101,103,104,105,106,108,109,110,111,112,113,600,604,806",
             knownFieldsHeader(SyncSettings(tracking = false, customInfo = false), manga),
         )
     }

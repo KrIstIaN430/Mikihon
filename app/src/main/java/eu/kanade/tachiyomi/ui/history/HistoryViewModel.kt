@@ -83,15 +83,28 @@ class HistoryViewModel(
 
     private val dialog = MutableStateFlow<Dialog?>(null)
 
-    private val history = searchQuery
-        .flatMapLatest { query ->
+    private val history = combine(
+        searchQuery,
+        // SY -->
+        libraryPreferences.hiddenLibraryMangaIds.changes(),
+        // SY <--
+    ) { query, hiddenIds ->
+        query to hiddenIds
+    }
+        .flatMapLatest { (query, hiddenIds) ->
             getHistory.subscribe(query ?: "")
                 .distinctUntilChanged()
                 .catch { error ->
                     logcat(LogPriority.ERROR, error)
                     _events.send(Event.InternalError)
                 }
-                .map { it.toHistoryUiModels() }
+                .map { entries ->
+                    // SY -->
+                    entries
+                        .filter { it.mangaId.toString() !in hiddenIds }
+                        // SY <--
+                        .toHistoryUiModels()
+                }
                 .flowOn(Dispatchers.Default)
         }
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, emptyList())

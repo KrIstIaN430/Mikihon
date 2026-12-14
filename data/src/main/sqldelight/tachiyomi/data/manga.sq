@@ -38,6 +38,7 @@ CREATE TABLE manga(
     user_description TEXT,
     user_genre TEXT AS List<String>,
     user_status INTEGER,
+    user_hidden INTEGER AS Boolean NOT NULL DEFAULT 0,
     -- SY <--
     UNIQUE(source_id, remote_url)
 );
@@ -53,7 +54,7 @@ SELECT
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 FROM manga
 WHERE id = :id;
@@ -67,7 +68,7 @@ SELECT
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 FROM manga
 WHERE source_id = :sourceId
@@ -82,7 +83,7 @@ SELECT
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 FROM manga
 WHERE user_favorite_at IS NOT NULL;
@@ -96,7 +97,7 @@ SELECT
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 FROM manga
 WHERE user_favorite_at IS NULL
@@ -122,7 +123,7 @@ SELECT
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 FROM manga
 WHERE user_favorite_at IS NOT NULL
@@ -149,7 +150,7 @@ SELECT
     M.state_cover_last_modified, M.state_initialized,
     -- SY -->
     M.state_last_modified_at, M.state_version, M.state_is_syncing,
-    M.user_title, M.user_author, M.user_artist, M.user_thumbnail_url, M.user_description, M.user_genre, M.user_status,
+    M.user_title, M.user_author, M.user_artist, M.user_thumbnail_url, M.user_description, M.user_genre, M.user_status, M.user_hidden,
     -- SY <--
     (
         SELECT count(*)
@@ -178,12 +179,13 @@ SELECT
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 FROM manga
 WHERE state_chapter_next_update >= :startOfDay
 AND user_favorite_at IS NOT NULL
 -- SY -->
+AND user_hidden = 0
 AND coalesce(user_status, remote_status) IN :statuses
 -- SY <--
 AND (
@@ -256,7 +258,7 @@ INSERT INTO manga(
     state_cover_last_modified, state_initialized,
     -- SY -->
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
     -- SY <--
 )
 VALUES (
@@ -267,7 +269,7 @@ VALUES (
     :stateCoverLastModified, :stateInitialized,
     -- SY -->
     :stateLastModifiedAt, :stateVersion, :stateIsSyncing,
-    :userTitle, :userAuthor, :userArtist, :userThumbnailUrl, :userDescription, :userGenre, :userStatus
+    :userTitle, :userAuthor, :userArtist, :userThumbnailUrl, :userDescription, :userGenre, :userStatus, :userHidden
     -- SY <--
 )
 RETURNING id;
@@ -317,7 +319,8 @@ UPDATE manga SET
     user_thumbnail_url = coalesce(:userThumbnailUrl, user_thumbnail_url),
     user_description = coalesce(:userDescription, user_description),
     user_genre = coalesce(:userGenre, user_genre),
-    user_status = coalesce(:userStatus, user_status)
+    user_status = coalesce(:userStatus, user_status),
+    user_hidden = :userHidden
     -- SY <--
 WHERE id = :id;
 
@@ -347,6 +350,13 @@ UPDATE manga SET
     user_genre = :userGenre,
     user_status = :userStatus
 WHERE id = :id;
+-- SY <--
+
+-- SY -->
+setUserHidden:
+UPDATE manga
+SET user_hidden = :userHidden
+WHERE id IN :ids;
 -- SY <--
 
 insertNetworkManga {
@@ -396,7 +406,7 @@ insertNetworkManga {
         state_cover_last_modified, state_initialized,
         -- SY -->
         state_last_modified_at, state_version, state_is_syncing,
-        user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+        user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
         -- SY <--
     FROM manga
     WHERE source_id = :sourceId
@@ -431,7 +441,7 @@ SELECT
     state_chapter_last_update, state_chapter_next_update, state_chapter_fetch_interval,
     state_cover_last_modified, state_initialized,
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
 FROM manga
 WHERE user_favorite_at IS NOT NULL
 OR id IN (SELECT manga_id FROM library_removal WHERE removed_at >= :removedSince);
@@ -445,7 +455,7 @@ SELECT
     M.state_chapter_next_update, M.state_chapter_fetch_interval,
     M.state_cover_last_modified, M.state_initialized,
     M.state_last_modified_at, M.state_version, M.state_is_syncing,
-    M.user_title, M.user_author, M.user_artist, M.user_thumbnail_url, M.user_description, M.user_genre, M.user_status
+    M.user_title, M.user_author, M.user_artist, M.user_thumbnail_url, M.user_description, M.user_genre, M.user_status, M.user_hidden
 FROM manga M
 WHERE (
     M.user_favorite_at IS NOT NULL
@@ -464,7 +474,7 @@ SELECT
     state_chapter_last_update, state_chapter_next_update, state_chapter_fetch_interval,
     state_cover_last_modified, state_initialized,
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
 FROM manga
 WHERE source_id = :sourceId;
 
@@ -480,7 +490,7 @@ SELECT
     state_chapter_last_update, state_chapter_next_update, state_chapter_fetch_interval,
     state_cover_last_modified, state_initialized,
     state_last_modified_at, state_version, state_is_syncing,
-    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status, user_hidden
 FROM manga;
 
 raiseVersionOfCategorized:

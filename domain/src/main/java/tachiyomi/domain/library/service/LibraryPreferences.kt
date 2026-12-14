@@ -251,6 +251,41 @@ class LibraryPreferences(
 
     val groupLibraryBy: Preference<Int> = preferenceStore.getInt("group_library_by", LibraryGroup.BY_DEFAULT)
 
+    val hiddenLibraryEnabled: Preference<Boolean> = preferenceStore.getBoolean("hidden_library_enabled", false)
+
+    val hiddenLibraryIncludeInUpdate: Preference<Boolean> = preferenceStore.getBoolean(
+        "hidden_library_include_in_update",
+        false,
+    )
+
+    val hiddenLibraryUpdateNotification: Preference<Boolean> = preferenceStore.getBoolean(
+        "hidden_library_update_notification",
+        false,
+    )
+
+    val hiddenLibraryMangaIds: Preference<Set<String>> = preferenceStore.getStringSet(
+        "hidden_library_manga_ids",
+        emptySet(),
+    )
+
+    val hiddenLibraryPinHash: Preference<String> = preferenceStore.getString("hidden_library_pin_hash", "")
+
+    val hiddenLibraryPinSalt: Preference<String> = preferenceStore.getString("hidden_library_pin_salt", "")
+
+    val hiddenLibraryBiometricUnlock: Preference<Boolean> = preferenceStore.getBoolean(
+        "hidden_library_biometric_unlock",
+        false,
+    )
+
+    val hiddenLibraryDisplayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
+        "hidden_library_display_mode",
+        LibraryDisplayMode.List,
+        LibraryDisplayMode.Serializer::serialize,
+        LibraryDisplayMode.Serializer::deserialize,
+    )
+
+    val hiddenLibraryColumns: Preference<Int> = preferenceStore.getInt("hidden_library_columns", 0)
+
     // SY <--
 
     companion object {

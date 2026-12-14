@@ -27,6 +27,14 @@ interface MangaRepository {
 
     fun getLibraryMangaAsFlow(): Flow<List<LibraryManga>>
 
+    // SY -->
+    suspend fun getHiddenLibraryManga(): List<LibraryManga>
+
+    fun getHiddenLibraryMangaAsFlow(): Flow<List<LibraryManga>>
+
+    suspend fun setMangaHidden(ids: Collection<Long>, hidden: Boolean)
+    // SY <--
+
     fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>>
 
     suspend fun getDuplicateLibraryManga(id: Long, title: String): List<MangaWithChapterCount>

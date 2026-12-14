@@ -245,6 +245,7 @@ fun LibraryBottomActionMenu(
     onClickAddToMangaDex: (() -> Unit)?,
     onClickResetInfo: (() -> Unit)?,
     onClickMerge: (() -> Unit)?,
+    onClickHide: (() -> Unit)?,
     // SY <--
     modifier: Modifier = Modifier,
 ) {
@@ -277,7 +278,8 @@ fun LibraryBottomActionMenu(
                 onClickResetInfo != null ||
                 onClickCollectRecommendations != null ||
                 onMigrateClicked != null ||
-                onClickMerge != null
+                onClickMerge != null ||
+                onClickHide != null
             val configuration = LocalConfiguration.current
             val moveMarkPrev = remember { !configuration.isTabletUi() }
             var overFlowOpen by remember { mutableStateOf(false) }
@@ -354,6 +356,15 @@ fun LibraryBottomActionMenu(
                             DropdownMenuItem(
                                 text = { Text(stringResource(MR.strings.action_mark_as_unread)) },
                                 onClick = onMarkAsUnreadClicked,
+                            )
+                        }
+                        if (onClickHide != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(SYMR.strings.action_hide)) },
+                                onClick = {
+                                    overFlowOpen = false
+                                    onClickHide()
+                                },
                             )
                         }
                         if (onClickCleanTitles != null) {

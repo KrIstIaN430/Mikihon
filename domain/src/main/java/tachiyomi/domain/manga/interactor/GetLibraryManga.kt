@@ -20,8 +20,18 @@ class GetLibraryManga(
         return mangaRepository.getLibraryManga()
     }
 
-    fun subscribe(): Flow<List<LibraryManga>> {
-        return mangaRepository.getLibraryMangaAsFlow()
+    fun subscribe(): Flow<List<LibraryManga>> = observe(mangaRepository.getLibraryMangaAsFlow())
+
+    // SY -->
+    suspend fun awaitHidden(): List<LibraryManga> {
+        return mangaRepository.getHiddenLibraryManga()
+    }
+
+    fun subscribeHidden(): Flow<List<LibraryManga>> = observe(mangaRepository.getHiddenLibraryMangaAsFlow())
+    // SY <--
+
+    private fun observe(library: Flow<List<LibraryManga>>): Flow<List<LibraryManga>> {
+        return library
             .retry {
                 if (it is NullPointerException) {
                     delay(0.5.seconds)

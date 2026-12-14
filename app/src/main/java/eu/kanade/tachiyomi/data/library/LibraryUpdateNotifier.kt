@@ -182,6 +182,9 @@ class LibraryUpdateNotifier(
      * @param updates a list of manga with new updates.
      */
     suspend fun showUpdateNotifications(updates: List<Pair<Manga, Array<Chapter>>>) {
+        if (updates.isEmpty()) {
+            return
+        }
         // Parent group notification
         context.notify(
             Notifications.ID_NEW_CHAPTERS,

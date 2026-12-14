@@ -192,8 +192,14 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow().distinctUntilChanged { old, new ->
             old.filterDownloaded == new.filterDownloaded
         },
-    ) { updates, _, _, itemPreferences ->
+        // SY -->
+        libraryPreferences.hiddenLibraryMangaIds.changes(),
+        // SY <--
+    ) { updates, _, _, itemPreferences, hiddenIds ->
         updates
+            // SY -->
+            .filter { it.mangaId.toString() !in hiddenIds }
+            // SY <--
             .toUpdateItems()
             .applyFilters(itemPreferences)
     }

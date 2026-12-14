@@ -733,5 +733,23 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="cloudflare_bypass_in_progress">Bypassing Cloudflare via %1$s · %2$s</string>
     <string name="cloudflare_bypass_method_flaresolverr">FlareSolverr</string>
     <string name="cloudflare_bypass_method_webview">WebView</string>
+
+    <!-- Hidden library -->
+    <string name="hidden_library">Hidden library</string>
+    <string name="hidden_library_include_in_update">Update hidden series</string>
+    <string name="hidden_library_show_notification">Show update notifications</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_unhide">Unhide</string>
+    <string name="hidden_library_add">Add</string>
+    <string name="hidden_library_empty">Nothing is hidden</string>
+    <string name="hidden_library_pin_set">Choose a 6-digit PIN</string>
+    <string name="hidden_library_pin_confirm">Enter the PIN again</string>
+    <string name="hidden_library_pin_enter">Enter your PIN</string>
+    <string name="hidden_library_pin_current">Enter your current PIN</string>
+    <string name="hidden_library_pin_mismatch">Those PINs don\'t match</string>
+    <string name="hidden_library_pin_wrong">Wrong PIN</string>
+    <string name="hidden_library_change_pin">Change PIN</string>
+    <string name="hidden_library_unlock_biometrics">Unlock with biometrics</string>
+    <string name="hidden_library_unlock_biometrics_summary">Fingerprint or face opens the hidden library</string>
     <string name="exception_untrusted_network">This network is not trusted. If it inspects HTTPS, install its certificate and try again</string>
 </resources>

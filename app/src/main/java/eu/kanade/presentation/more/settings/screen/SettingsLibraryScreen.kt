@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,16 +13,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.util.fastMap
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import eu.kanade.presentation.category.visualName
+import eu.kanade.presentation.library.components.HiddenLibraryChangePinDialog
+import eu.kanade.presentation.library.components.HiddenLibraryConfirmPinDialog
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.ui.library.HiddenLibraryBiometricOutcome
+import eu.kanade.tachiyomi.ui.library.authenticateHiddenLibraryBiometric
+import eu.kanade.tachiyomi.ui.library.hiddenLibraryDisableNeedsPin
+import eu.kanade.tachiyomi.ui.library.hiddenLibraryPinMatches
+import eu.kanade.tachiyomi.ui.library.isHiddenLibraryBiometricSupported
+import eu.kanade.tachiyomi.ui.library.saveHiddenLibraryPin
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.SortTagRoute
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.GroupLibraryMode
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -60,6 +72,7 @@ data object SettingsLibraryScreen : SearchableSettings {
             getBehaviorGroup(libraryPreferences),
             // SY -->
             getSortingCategory(libraryPreferences),
+            getHiddenLibraryGroup(libraryPreferences),
             // SY <--
         )
     }
@@ -298,6 +311,102 @@ data object SettingsLibraryScreen : SearchableSettings {
                     onClick = {
                         navigator.push(SortTagRoute)
                     },
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getHiddenLibraryGroup(libraryPreferences: LibraryPreferences): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val enabled by libraryPreferences.hiddenLibraryEnabled.collectAsState()
+        val updateHidden by libraryPreferences.hiddenLibraryIncludeInUpdate.collectAsState()
+        val pinHash by libraryPreferences.hiddenLibraryPinHash.collectAsState()
+        val biometricUnlock by libraryPreferences.hiddenLibraryBiometricUnlock.collectAsState()
+        val biometricSupported = remember { context.isHiddenLibraryBiometricSupported() }
+        var changingPin by rememberSaveable { mutableStateOf(false) }
+        var confirmDisable by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+        val pendingDisable = confirmDisable
+        if (changingPin) {
+            HiddenLibraryChangePinDialog(
+                onDismiss = { changingPin = false },
+                matchesCurrent = libraryPreferences::hiddenLibraryPinMatches,
+                onSave = libraryPreferences::saveHiddenLibraryPin,
+            )
+        }
+        if (pendingDisable != null) {
+            HiddenLibraryConfirmPinDialog(
+                onDismiss = {
+                    if (!pendingDisable.isCompleted) pendingDisable.complete(false)
+                    if (confirmDisable === pendingDisable) confirmDisable = null
+                },
+                matchesCurrent = libraryPreferences::hiddenLibraryPinMatches,
+                onConfirmed = {
+                    if (!pendingDisable.isCompleted) pendingDisable.complete(true)
+                    if (confirmDisable === pendingDisable) confirmDisable = null
+                },
+            )
+        }
+        DisposableEffect(pendingDisable) {
+            onDispose {
+                if (pendingDisable != null && !pendingDisable.isCompleted) {
+                    pendingDisable.complete(false)
+                }
+            }
+        }
+        return Preference.PreferenceGroup(
+            title = stringResource(SYMR.strings.hidden_library),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.hiddenLibraryEnabled,
+                    title = stringResource(SYMR.strings.hidden_library),
+                    onValueChanged = { turnOn ->
+                        val pinSet = libraryPreferences.hiddenLibraryPinHash.get().isNotEmpty()
+                        val hiddenCount = if (turnOn || !pinSet) {
+                            0
+                        } else {
+                            context.appGraph.getLibraryManga.awaitHidden().size
+                        }
+                        if (!hiddenLibraryDisableNeedsPin(pinSet, hiddenCount)) {
+                            true
+                        } else {
+                            val pending = CompletableDeferred<Boolean>()
+                            confirmDisable = pending
+                            pending.await()
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.hiddenLibraryIncludeInUpdate,
+                    title = stringResource(SYMR.strings.hidden_library_include_in_update),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(SYMR.strings.hidden_library_change_pin),
+                    visible = enabled && pinHash.isNotEmpty(),
+                    onClick = { changingPin = true },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.hiddenLibraryBiometricUnlock,
+                    title = stringResource(SYMR.strings.hidden_library_unlock_biometrics),
+                    subtitle = stringResource(SYMR.strings.hidden_library_unlock_biometrics_summary),
+                    visible = enabled && pinHash.isNotEmpty() && (biometricSupported || biometricUnlock),
+                    onValueChanged = { turnOn ->
+                        if (!turnOn) {
+                            true
+                        } else {
+                            (context as FragmentActivity).authenticateHiddenLibraryBiometric(
+                                title = context.stringResource(SYMR.strings.hidden_library),
+                                negativeButtonText = context.stringResource(MR.strings.action_cancel),
+                                confirmationRequired = true,
+                            ) == HiddenLibraryBiometricOutcome.Unlocked
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.hiddenLibraryUpdateNotification,
+                    title = stringResource(SYMR.strings.hidden_library_show_notification),
+                    visible = enabled && updateHidden,
                 ),
             ),
         )

@@ -237,7 +237,14 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      * @param categoryId the ID of the category to update, or -1 if no category specified.
      */
     private suspend fun addMangaToQueue(categoryId: Long, /* SY --> */ group: Int, groupExtra: String? /* SY <-- */) {
-        val libraryManga = getLibraryManga.await()
+        val libraryManga = getLibraryManga.await() +
+            // SY -->
+            if (libraryPreferences.hiddenLibraryIncludeInUpdate.get()) {
+                getLibraryManga.awaitHidden()
+            } else {
+                emptyList()
+            }
+        // SY <--
         // SY -->
         val groupLibraryUpdateType = libraryPreferences.groupLibraryUpdateType.get()
         // SY <--
@@ -435,18 +442,28 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                         if (newChapters.isNotEmpty()) {
                                             val chaptersToDownload = filterChaptersForDownload.await(manga, newChapters)
 
+                                            // SY -->
+                                            val quiet = manga.userHidden &&
+                                                !libraryPreferences.hiddenLibraryUpdateNotification.get()
+                                            // SY <--
                                             if (chaptersToDownload.isNotEmpty()) {
                                                 downloadChapters(manga, chaptersToDownload)
                                                 hasDownloads.store(true)
                                             }
 
                                             // Sources update concurrently, and getAndSet is a separate read and write
-                                            synchronized(libraryPreferences.newUpdatesCount) {
-                                                libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
-                                            }
+                                            // SY -->
+                                            if (!quiet) {
+                                                // SY <--
+                                                synchronized(libraryPreferences.newUpdatesCount) {
+                                                    libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
+                                                }
 
-                                            // Convert to the manga that contains new chapters
-                                            newUpdates.add(manga to newChapters.toTypedArray())
+                                                // Convert to the manga that contains new chapters
+                                                newUpdates.add(manga to newChapters.toTypedArray())
+                                                // SY -->
+                                            }
+                                            // SY <--
                                         }
                                     } catch (e: Throwable) {
                                         val errorMessage = when (e) {
@@ -459,7 +476,15 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                             )
                                             else -> e.message
                                         }
-                                        failedUpdates.add(manga to errorMessage)
+                                        // SY -->
+                                        val quiet = manga.userHidden &&
+                                            !libraryPreferences.hiddenLibraryUpdateNotification.get()
+                                        if (!quiet) {
+                                            // SY <--
+                                            failedUpdates.add(manga to errorMessage)
+                                            // SY -->
+                                        }
+                                        // SY <--
                                     }
                                 }
                             }
@@ -473,9 +498,10 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         if (newUpdates.isNotEmpty()) {
             notifier.showUpdateNotifications(newUpdates)
-            if (hasDownloads.load()) {
-                downloadManager.startDownloads()
-            }
+        }
+        // Hidden series stay out of the notification, but chapters queued for them still download.
+        if (hasDownloads.load()) {
+            downloadManager.startDownloads()
         }
 
         if (failedUpdates.isNotEmpty()) {
@@ -634,7 +660,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         updatingManga.add(manga)
         notifier.showProgressNotification(
-            updatingManga,
+            // SY -->
+            updatingManga.filter { manga ->
+                !manga.userHidden || libraryPreferences.hiddenLibraryUpdateNotification.get()
+            },
+            // SY <--
             completed.load(),
             mangaToUpdate.size,
         )
@@ -646,7 +676,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         updatingManga.remove(manga)
         completed.incrementAndFetch()
         notifier.showProgressNotification(
-            updatingManga,
+            // SY -->
+            updatingManga.filter { manga ->
+                !manga.userHidden || libraryPreferences.hiddenLibraryUpdateNotification.get()
+            },
+            // SY <--
             completed.load(),
             mangaToUpdate.size,
         )

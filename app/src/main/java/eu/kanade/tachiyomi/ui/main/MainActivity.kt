@@ -82,6 +82,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.interceptor.CloudflareBypassStatus
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.home.TabEvent
+import eu.kanade.tachiyomi.ui.library.HiddenLibrarySession
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isBenchmarkBuildType
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
@@ -317,6 +318,9 @@ class MainActivity : BaseActivity() {
             ) {
                 LaunchedEffect(navigator) {
                     this@MainActivity.navigator = navigator
+                    // Mikihon -->
+                    HiddenLibrarySession.popToLibrary = { navigator.popToRoot() }
+                    // Mikihon <--
 
                     if (isLaunch) {
                         // Set start screen

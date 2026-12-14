@@ -52,6 +52,7 @@ data class Manga(
     val userDescription: String? = null,
     val userGenre: List<String>? = null,
     val userStatus: Long? = null,
+    val userHidden: Boolean = false,
     // SY <--
 ) : JavaSerializable {
 

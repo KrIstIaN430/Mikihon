@@ -174,6 +174,12 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
                     modifiedThisIteration.size,
                 )
 
+                val hidden = manga.userHidden
+                if (hidden && !libraryPreferences.hiddenLibraryIncludeInUpdate.get()) {
+                    continue
+                }
+                val quiet = hidden && !libraryPreferences.hiddenLibraryUpdateNotification.get()
+
                 if (manga.id in modifiedThisIteration) {
                     // We already processed this manga!
                     logger.w("Gallery already updated this iteration, skipping...")
@@ -183,7 +189,7 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
 
                 val (new, chapters) = try {
                     updateNotifier.showProgressNotification(
-                        manga,
+                        if (quiet) manga.copy(ogTitle = "", userTitle = null) else manga,
                         updatedThisIteration + failuresThisIteration,
                         mangaMetaToUpdateThisIter.size,
                     )
@@ -221,10 +227,10 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
                 val (acceptedRoot, discardedRoots, exhNew) =
                     updateHelper.findAcceptedRootAndDiscardOthers(manga.source, chapters)
 
-                if (new.isNotEmpty() && manga.id == acceptedRoot.manga.id) {
+                if (!quiet && new.isNotEmpty() && manga.id == acceptedRoot.manga.id) {
                     libraryPreferences.newUpdatesCount.getAndSet { it + new.size }
                     updatedManga += acceptedRoot.manga to new.toTypedArray()
-                } else if (exhNew.isNotEmpty() && updatedManga.none { it.first.id == acceptedRoot.manga.id }) {
+                } else if (!quiet && exhNew.isNotEmpty() && updatedManga.none { it.first.id == acceptedRoot.manga.id }) {
                     libraryPreferences.newUpdatesCount.getAndSet { it + exhNew.size }
                     updatedManga += acceptedRoot.manga to exhNew.toTypedArray()
                 }

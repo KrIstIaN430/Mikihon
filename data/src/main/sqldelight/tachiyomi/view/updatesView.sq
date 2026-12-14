@@ -29,6 +29,9 @@ ON manga.id = excluded_scanlator.manga_id
 AND chapter.remote_scanlator = excluded_scanlator.scanlator
 WHERE user_favorite_at IS NOT NULL
 AND state_date_fetch > user_favorite_at
+-- SY -->
+AND manga.user_hidden = 0
+-- SY <--
 ORDER BY state_date_fetch DESC;
 
 getRecentUpdatesWithFilters:

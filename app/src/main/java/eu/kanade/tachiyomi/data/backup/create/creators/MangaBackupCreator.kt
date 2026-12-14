@@ -164,5 +164,6 @@ private fun Manga.toBackupManga(/* SY --> */includeCustomInfo: Boolean/* SY <-- 
             backupManga.customGenre = userGenre
             backupManga.customStatus = userStatus?.toInt() ?: 0
         }
+        backupManga.hidden = userHidden
     }
 // SY <--
