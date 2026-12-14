@@ -8,6 +8,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
@@ -17,23 +19,43 @@ import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.history.model.PendingHistoryDeletion
 import tachiyomi.domain.history.repository.HistoryRepository
+import tachiyomi.domain.library.service.LibraryPreferences
 
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class HistoryRepositoryImpl(
     private val database: Database,
+    // SY -->
+    private val libraryPreferences: LibraryPreferences,
+    // SY <--
 ) : HistoryRepository {
 
     override fun getHistory(query: String): Flow<List<HistoryWithRelations>> {
-        return database.historyViewQueries
-            .history(query, HistoryMapper::mapHistoryWithRelations)
-            .subscribeToList()
+        // SY -->
+        return libraryPreferences.hiddenLibrarySkipHistory.changes()
+            .distinctUntilChanged()
+            .flatMapLatest { skip ->
+                database.historyViewQueries
+                    .history(
+                        query,
+                        if (skip) 1L else 0L,
+                        HistoryMapper::mapHistoryWithRelations,
+                    )
+                    .subscribeToList()
+            }
+        // SY <--
     }
 
     override suspend fun getLastHistory(): HistoryWithRelations? {
+        // SY -->
+        val excludeHidden = if (libraryPreferences.hiddenLibrarySkipHistory.get()) 1L else 0L
+        // SY <--
         return database.historyViewQueries
-            .getLatestHistory(HistoryMapper::mapHistoryWithRelations)
+            .getLatestHistory(
+                /* SY --> */ excludeHidden, /* SY <-- */
+                HistoryMapper::mapHistoryWithRelations,
+            )
             .awaitAsOneOrNull()
     }
 

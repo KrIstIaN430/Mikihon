@@ -934,6 +934,15 @@ class ReaderViewModel(
         appScope.launch(Dispatchers.Main.immediate) { updateHistory() }
     }
 
+    // SY -->
+    private fun skipHiddenLibraryHistory(readerChapter: ReaderChapter): Boolean {
+        if (!libraryPreferences.hiddenLibrarySkipHistory.get()) return false
+        if (manga?.userHidden == true) return true
+        val chapterManga = state.value.mergedManga?.get(readerChapter.chapter.mangaId)
+        return chapterManga?.userHidden == true
+    }
+    // SY <--
+
     /**
      * Saves the chapter last read history if incognito mode isn't on.
      */
@@ -941,6 +950,9 @@ class ReaderViewModel(
         saveChapterProgress()
         getCurrentChapter()?.let { readerChapter ->
             if (incognitoMode) return@let
+            // SY -->
+            if (skipHiddenLibraryHistory(readerChapter)) return@let
+            // SY <--
 
             val chapterId = readerChapter.chapter.id
             val endTime = Clock.System.now()

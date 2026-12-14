@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.data.InMemoryDatabase
 import tachiyomi.data.chapter.ChapterRepositoryImpl
 import tachiyomi.data.history.HistoryRepositoryImpl
@@ -17,6 +18,7 @@ import tachiyomi.data.track.TrackRepositoryImpl
 import tachiyomi.domain.backup.model.RestoredHistory
 import tachiyomi.domain.backup.model.RestoredManga
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import kotlin.time.Instant
@@ -29,7 +31,7 @@ class RestoreRepositoryHistoryQueueTest {
     private val db = InMemoryDatabase()
     private val mangaRepository = MangaRepositoryImpl(db.database, db.driver)
     private val chapterRepository = ChapterRepositoryImpl(db.database)
-    private val historyRepository = HistoryRepositoryImpl(db.database)
+    private val historyRepository = HistoryRepositoryImpl(db.database, LibraryPreferences(InMemoryPreferenceStore()))
     private val restoreRepository = RestoreRepositoryImpl(
         database = db.database,
         mangaRepository = mangaRepository,

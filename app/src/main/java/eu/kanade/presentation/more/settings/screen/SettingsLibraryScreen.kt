@@ -381,6 +381,12 @@ data object SettingsLibraryScreen : SearchableSettings {
                     title = stringResource(SYMR.strings.hidden_library_include_in_update),
                     visible = enabled,
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.hiddenLibrarySkipHistory,
+                    title = stringResource(SYMR.strings.hidden_library_skip_history),
+                    subtitle = stringResource(SYMR.strings.hidden_library_skip_history_summary),
+                    visible = enabled,
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(SYMR.strings.hidden_library_change_pin),
                     visible = enabled && pinHash.isNotEmpty(),

@@ -263,6 +263,11 @@ class LibraryPreferences(
         false,
     )
 
+    val hiddenLibrarySkipHistory: Preference<Boolean> = preferenceStore.getBoolean(
+        "hidden_library_skip_history",
+        true,
+    )
+
     val hiddenLibraryMangaIds: Preference<Set<String>> = preferenceStore.getStringSet(
         "hidden_library_manga_ids",
         emptySet(),

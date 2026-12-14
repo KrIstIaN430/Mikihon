@@ -742,6 +742,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="hidden_library">Hidden library</string>
     <string name="hidden_library_include_in_update">Update hidden series</string>
     <string name="hidden_library_show_notification">Show update notifications</string>
+    <string name="hidden_library_skip_history">Don\'t record reading history</string>
+    <string name="hidden_library_skip_history_summary">Hidden series stay out of the History tab</string>
     <string name="action_hide">Hide</string>
     <string name="action_unhide">Unhide</string>
     <string name="hidden_library_add">Add</string>

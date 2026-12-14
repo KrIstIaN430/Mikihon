@@ -28,9 +28,6 @@ JOIN (
     GROUP BY manga_id
 ) AS max_read
 ON chapter.manga_id = max_read.manga_id
--- SY -->
-WHERE manga.user_hidden = 0
--- SY <--
 ;
 
 history:
@@ -53,7 +50,24 @@ userThumbnailUrl
 FROM historyView
 WHERE historyView.readAt IS NOT NULL
 AND maxReadAtChapterId = historyView.chapterId
-AND lower(historyView.title) LIKE ('%' || :query || '%')
+AND (
+    lower(historyView.title) LIKE ('%' || :query || '%')
+    OR lower(coalesce(historyView.userTitle, '')) LIKE ('%' || :query || '%')
+)
+-- SY -->
+AND (
+    :excludeHidden = 0
+    OR (
+        historyView.mangaId NOT IN (SELECT id FROM manga WHERE user_hidden = 1)
+        AND historyView.mangaId NOT IN (
+            SELECT merged_entry.manga_id
+            FROM merged_entry
+            JOIN manga AS parent ON parent.id = merged_entry.merge_id
+            WHERE parent.user_hidden = 1
+        )
+    )
+)
+-- SY <--
 ORDER BY readAt DESC;
 
 getLatestHistory:
@@ -79,5 +93,19 @@ ON manga.id = history.manga_id
 JOIN chapter
 ON chapter.id = history.chapter_id
 WHERE history.read_at IS NOT NULL
+-- SY -->
+AND (
+    :excludeHidden = 0
+    OR (
+        manga.user_hidden = 0
+        AND manga.id NOT IN (
+            SELECT merged_entry.manga_id
+            FROM merged_entry
+            JOIN manga AS parent ON parent.id = merged_entry.merge_id
+            WHERE parent.user_hidden = 1
+        )
+    )
+)
+-- SY <--
 ORDER BY history.read_at DESC
 LIMIT 1;

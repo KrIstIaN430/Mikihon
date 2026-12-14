@@ -7,8 +7,10 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.data.InMemoryDatabase
 import tachiyomi.domain.history.model.HistoryUpdate
+import tachiyomi.domain.library.service.LibraryPreferences
 import kotlin.time.Instant
 
 /**
@@ -17,7 +19,7 @@ import kotlin.time.Instant
 class HistoryPendingDeletionTest {
 
     private val db = InMemoryDatabase()
-    private val repository = HistoryRepositoryImpl(db.database)
+    private val repository = HistoryRepositoryImpl(db.database, LibraryPreferences(InMemoryPreferenceStore()))
 
     @AfterEach
     fun close() {
