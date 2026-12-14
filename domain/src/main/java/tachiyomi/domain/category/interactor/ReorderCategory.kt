@@ -16,16 +16,22 @@ class ReorderCategory(
 
     suspend fun await(category: Category, newIndex: Int) = mutex.withLock {
         val categories = categoryRepository.getAll()
-            .filterNot(Category::isSystemCategory)
+            .sortedBy { it.order }
             .toMutableList()
 
         val currentIndex = categories.indexOfFirst { it.id == category.id }
-        if (currentIndex == -1) {
+        // Index 0 is the default category. It stays put, and nothing can be dropped in front of it.
+        if (currentIndex <= 0 || newIndex <= 0) {
+            return@withLock Result.Unchanged
+        }
+
+        val target = newIndex.coerceIn(1, categories.lastIndex)
+        if (target == currentIndex) {
             return@withLock Result.Unchanged
         }
 
         try {
-            categories.add(newIndex, categories.removeAt(currentIndex))
+            categories.add(target, categories.removeAt(currentIndex))
 
             categoryRepository.updateAllOrders(orderedIds = categories.map { it.id })
             Result.Success

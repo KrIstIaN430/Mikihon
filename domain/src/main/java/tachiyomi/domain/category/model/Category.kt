@@ -18,5 +18,9 @@ data class Category(
 
     companion object {
         const val UNCATEGORIZED_ID = 0L
+
+        // SY -->
+        const val DEFAULT_NAME = "default"
+        // SY <--
     }
 }

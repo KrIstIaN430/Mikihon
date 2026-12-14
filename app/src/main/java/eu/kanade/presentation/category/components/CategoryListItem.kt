@@ -16,11 +16,14 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Keep
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.roundedfilled.Keep as FilledKeep
 
 @Composable
 fun ReorderableCollectionItemScope.CategoryListItem(
@@ -28,6 +31,11 @@ fun ReorderableCollectionItemScope.CategoryListItem(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    // SY -->
+    isDefault: Boolean = false,
+    canDelete: Boolean = true,
+    onSetDefault: () -> Unit = {},
+    // SY <--
 ) {
     ElevatedCard(modifier = modifier) {
         Row(
@@ -41,28 +49,47 @@ fun ReorderableCollectionItemScope.CategoryListItem(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.DragHandle,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(MaterialTheme.padding.medium)
-                    .draggableHandle(),
-            )
+            if (isDefault) {
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.FilledKeep,
+                    contentDescription = stringResource(MR.strings.default_category),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(MaterialTheme.padding.medium),
+                )
+            } else {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.DragHandle,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(MaterialTheme.padding.medium)
+                        .draggableHandle(),
+                )
+            }
             Text(
                 text = category.name,
                 modifier = Modifier.weight(1f),
             )
+            if (!isDefault) {
+                IconButton(onClick = onSetDefault) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Keep,
+                        contentDescription = stringResource(SYMR.strings.action_set_default_category),
+                    )
+                }
+            }
             IconButton(onClick = onRename) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Edit,
                     contentDescription = stringResource(MR.strings.action_rename_category),
                 )
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Delete,
-                    contentDescription = stringResource(MR.strings.action_delete),
-                )
+            if (canDelete) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Delete,
+                        contentDescription = stringResource(MR.strings.action_delete),
+                    )
+                }
             }
         }
     }

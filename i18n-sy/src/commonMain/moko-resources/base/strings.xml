@@ -3,6 +3,7 @@
 
     <!-- Actions -->
     <string name="action_clean_titles">Clean titles</string>
+    <string name="action_set_default_category">Set as default</string>
     <string name="action_edit_info">Edit info</string>
     <string name="action_stop">Stop</string>
 

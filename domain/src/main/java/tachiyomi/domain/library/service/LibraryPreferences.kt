@@ -138,6 +138,15 @@ class LibraryPreferences(
 
     val defaultCategory: Preference<Int> = preferenceStore.getInt(DEFAULT_CATEGORY_PREF_KEY, -1)
 
+    // SY -->
+
+    /** Set once [defaultCategory] has been pointed at a real category on first launch. */
+    val defaultCategoryChosen: Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("default_category_chosen"),
+        false,
+    )
+    // SY <--
+
     val lastUsedCategory: Preference<Int> = preferenceStore.getInt(Preference.appStateKey("last_used_category"), 0)
 
     val categoryTabs: Preference<Boolean> = preferenceStore.getBoolean("display_category_tabs", true)

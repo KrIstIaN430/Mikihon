@@ -231,8 +231,10 @@ class FavoritesSyncHelper(
     }
 
     private suspend fun applyRemoteCategories(categories: List<String>) {
-        val localCategories = getCategories.await()
-            .filterNot(Category::isSystemCategory)
+        val orderedCategories = getCategories.await().sortedBy { it.order }
+        val pinnedOffset = if (orderedCategories.firstOrNull()?.order == -1L) 1 else 0
+        val localCategories = orderedCategories
+            .filter { !it.isSystemCategory && it.order != -1L }
 
         categories.forEachIndexed { index, remote ->
             val local = localCategories.getOrElse(index) {
@@ -244,7 +246,7 @@ class FavoritesSyncHelper(
 
             // Ensure consistent ordering and naming
             if (local.order != index.toLong()) {
-                val result = reorderCategory.await(local, index)
+                val result = reorderCategory.await(local, index + pinnedOffset)
                 if (result is ReorderCategory.Result.InternalError) {
                     throw result.error
                 }
@@ -416,7 +418,7 @@ class FavoritesSyncHelper(
 
         val insertedMangaCategories = mutableListOf<Pair<Long, Manga>>()
         val categories = getCategories.await()
-            .filterNot(Category::isSystemCategory)
+            .filter { !it.isSystemCategory && it.order != -1L }
 
         // Apply additions
         throttleManager.resetThrottle()

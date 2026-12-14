@@ -72,6 +72,12 @@ class CategoryRepositoryImpl(
     // SY -->
     override suspend fun applySynced(categories: List<SyncedCategory>) {
         database.transaction {
+            // The system category can sit at a normal order once another category is the default.
+            // Park it so the user-category orders below cannot collide with it.
+            database.categoryQueries.updateOrderWhileSyncing(
+                order = PARKED_SYSTEM_ORDER,
+                id = Category.UNCATEGORIZED_ID,
+            )
             val local = database.categoryQueries.getCategories(::mapCategory).awaitAsList()
                 .filterNot { it.isSystemCategory }
             local.forEachIndexed { index, category ->
@@ -112,6 +118,7 @@ class CategoryRepositoryImpl(
             local.filterNot { it.id in syncedIds }.forEach { category ->
                 database.categoryQueries.updateOrderWhileSyncing(order = nextOrder++, id = category.id)
             }
+            database.categoryQueries.updateOrderWhileSyncing(order = -1L, id = Category.UNCATEGORIZED_ID)
         }
     }
 
@@ -146,16 +153,37 @@ class CategoryRepositoryImpl(
 
     override suspend fun updateAllOrders(orderedIds: List<Long>) {
         database.transaction {
-            val current = database.categoryQueries.getUserCategoryIds().awaitAsList()
-            val ids = orderedIds.filter { it in current } + current.filterNot { it in orderedIds }
+            val current = database.categoryQueries.getCategories(::mapCategory).awaitAsList()
+            val known = current.map { it.id }
+            val ids = orderedIds.filter { it in known } + known.filterNot { it in orderedIds }
+            val sorted = current.sortedBy { it.order }
+            val alreadyPinned = ids == sorted.map { it.id } &&
+                sorted.firstOrNull()?.order == -1L &&
+                sorted.drop(1).withIndex().all { (index, category) -> category.order == index.toLong() }
+            if (ids.isEmpty() || alreadyPinned) return@transaction
+            // Park every row first. `order` is unique, so the final values cannot be written in place.
             ids.forEachIndexed { index, categoryId ->
-                database.categoryQueries.updateOrder(order = -index - 2L, id = categoryId)
+                database.categoryQueries.updateOrder(order = -(index + 2L), id = categoryId)
             }
-            ids.forEachIndexed { index, categoryId ->
+            // SY -->
+            database.categoryQueries.updateOrder(order = -1L, id = ids.first())
+            ids.drop(1).forEachIndexed { index, categoryId ->
                 database.categoryQueries.updateOrder(order = index.toLong(), id = categoryId)
             }
+            // SY <--
         }
     }
+
+    // SY -->
+    override suspend fun pinFirst(categoryId: Long) {
+        val categories = getAll().sortedBy { it.order }
+        val pinned = categories.find { it.id == categoryId }
+            ?: categories.find { it.isSystemCategory }
+            ?: return
+        val ordered = listOf(pinned.id) + categories.filter { it.id != pinned.id }.map { it.id }
+        updateAllOrders(ordered)
+    }
+    // SY <--
 
     override suspend fun delete(categoryId: Long) {
         database.categoryQueries.delete(id = categoryId)
@@ -164,4 +192,5 @@ class CategoryRepositoryImpl(
 
 // SY -->
 private const val PARKED_ORDER_START = -2L
+private const val PARKED_SYSTEM_ORDER = -1_000_000_000L
 // SY <--

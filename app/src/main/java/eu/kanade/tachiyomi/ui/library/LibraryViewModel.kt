@@ -240,7 +240,6 @@ class LibraryViewModel(
         val (availableToHide, hiddenByPreference) = favorites.partition { it.id.toString() !in hiddenIds }
         val hiddenFavorites = (hiddenFromColumn + hiddenByPreference).distinctBy { it.id }
         // SY <--
-        val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
         val filteredFavorites = availableToHide
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
             .let { libraryItems ->
@@ -255,7 +254,6 @@ class LibraryViewModel(
 
         LibraryData(
             isInitialized = true,
-            showSystemCategory = showSystemCategory,
             categories = categories,
             favorites = filteredFavorites,
             tracksMap = tracksMap,
@@ -276,7 +274,6 @@ class LibraryViewModel(
                 groupedFavorites = data.favorites
                     .applyGrouping(
                         data.categories,
-                        data.showSystemCategory,
                         // SY -->
                         data.groupType,
                         // SY <--
@@ -487,7 +484,6 @@ class LibraryViewModel(
 
     private suspend fun List<LibraryItem>.applyGrouping(
         categories: List<Category>,
-        showSystemCategory: Boolean,
         // SY -->
         groupType: Int,
         // SY <--
@@ -497,14 +493,18 @@ class LibraryViewModel(
             LibraryGroup.BY_DEFAULT -> {
                 // SY <--
                 val groupCache = mutableMapOf</* Category.id */ Long, MutableList</* LibraryItem */ Long>>()
+                // SY -->
+                val knownIds = categories.mapTo(HashSet()) { it.id }
+                val fallbackId = categories.firstOrNull()?.id
                 forEach { item ->
-                    item.libraryManga.categories.forEach { categoryId ->
+                    val targets = item.libraryManga.categories.filter { it in knownIds }
+                    val categoryIds = if (targets.isEmpty()) listOfNotNull(fallbackId) else targets
+                    categoryIds.forEach { categoryId ->
                         groupCache.getOrPut(categoryId) { mutableListOf() }.add(item.id)
                     }
                 }
-
-                return categories.filter { showSystemCategory || !it.isSystemCategory }
-                    .associateWith { groupCache[it.id]?.toList().orEmpty() }
+                return categories.associateWith { groupCache[it.id]?.toList().orEmpty() }
+                // SY <--
             }
             // SY -->
             LibraryGroup.UNGROUPED -> {
@@ -1429,7 +1429,6 @@ class LibraryViewModel(
     @Immutable
     data class LibraryData(
         val isInitialized: Boolean = false,
-        val showSystemCategory: Boolean = false,
         val categories: List<Category> = emptyList(),
         val favorites: List<LibraryItem> = emptyList(),
         val tracksMap: Map</* Manga */ Long, List<Track>> = emptyMap(),
@@ -1544,7 +1543,9 @@ class LibraryViewModel(
         ): LibraryToolbarTitle {
             val category = displayedCategories.getOrNull(page) ?: return LibraryToolbarTitle(defaultTitle)
             val categoryName = category.let {
-                if (it.isSystemCategory) defaultCategoryTitle else it.name
+                // SY -->
+                it.name.ifBlank { defaultCategoryTitle }
+                // SY <--
             }
             val title = if (showCategoryTabs) defaultTitle else categoryName
             val count = when {

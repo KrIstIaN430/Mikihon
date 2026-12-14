@@ -35,6 +35,9 @@ fun CategoryScreen(
     onClickCreate: () -> Unit,
     onClickRename: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
+    // SY -->
+    onSetDefault: (Category) -> Unit,
+    // SY <--
     onChangeOrder: (Category, Int) -> Unit,
     navigateUp: () -> Unit,
 ) {
@@ -68,6 +71,10 @@ fun CategoryScreen(
             paddingValues = paddingValues,
             onClickRename = onClickRename,
             onClickDelete = onClickDelete,
+            // SY -->
+            onSetDefault = onSetDefault,
+            defaultCategoryId = state.defaultCategoryId,
+            // SY <--
             onChangeOrder = onChangeOrder,
         )
     }
@@ -80,10 +87,17 @@ private fun CategoryContent(
     paddingValues: PaddingValues,
     onClickRename: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
+    // SY -->
+    onSetDefault: (Category) -> Unit,
+    defaultCategoryId: Long?,
+    // SY <--
     onChangeOrder: (Category, Int) -> Unit,
 ) {
     val categoriesState = remember { categories.toMutableStateList() }
     val reorderableState = rememberReorderableLazyListState(lazyListState, paddingValues) { from, to ->
+        // SY -->
+        if (from.index == 0 || to.index == 0) return@rememberReorderableLazyListState
+        // SY <--
         val item = categoriesState.removeAt(from.index)
         categoriesState.add(to.index, item)
         onChangeOrder(item, to.index)
@@ -114,6 +128,11 @@ private fun CategoryContent(
                     category = category,
                     onRename = { onClickRename(category) },
                     onDelete = { onClickDelete(category) },
+                    // SY -->
+                    isDefault = category.id == defaultCategoryId,
+                    canDelete = categoriesState.size > 1,
+                    onSetDefault = { onSetDefault(category) },
+                    // SY <--
                 )
             }
         }

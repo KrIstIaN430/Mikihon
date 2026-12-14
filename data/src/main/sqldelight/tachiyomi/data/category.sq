@@ -14,16 +14,8 @@ CREATE TABLE category(
 -- Insert system category
 -- SY -->
 -- Alphabetical is the zero type bits. The direction bit selects ascending; leaving it unset is descending.
-INSERT OR IGNORE INTO category(id, name, `order`, flags) VALUES (0, "", -1, 64);
+INSERT OR IGNORE INTO category(id, name, `order`, flags) VALUES (0, "default", -1, 64);
 -- SY <--
--- Disallow deletion of default category
-CREATE TRIGGER IF NOT EXISTS system_category_delete_trigger BEFORE DELETE
-ON category
-BEGIN SELECT CASE
-    WHEN old.id <= 0 THEN
-        RAISE(ABORT, "System category can't be deleted")
-    END;
-END;
 
 -- SY -->
 CREATE TRIGGER update_category_version AFTER UPDATE ON category

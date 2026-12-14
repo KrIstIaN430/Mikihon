@@ -1,0 +1,4 @@
+-- SY-specific file
+-- The system category used to be stored with an empty name and shown as a localized "Default".
+
+UPDATE category SET name = 'default' WHERE id = 0 AND name = '';

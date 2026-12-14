@@ -77,6 +77,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import logcat.LogcatLogger
 import mihon.app.di.AppGraph
@@ -91,6 +92,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.category.interactor.SetDefaultCategory
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
@@ -141,6 +143,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     // SY -->
     @Inject private lateinit var syncPreferences: SyncPreferences
 
+    @Inject private lateinit var setDefaultCategory: SetDefaultCategory
+
     @Inject private lateinit var pendingTombstones: PendingTombstones
 
     @Inject private lateinit var storageManager: StorageManager
@@ -187,6 +191,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // SY -->
         setupExhLogging() // EXH logging
+        scope.launch { setDefaultCategory.ensureInitial() }
         LogcatLogger.install()
         LogcatLogger.loggers += XLogLogcatLogger() // SY Redirect Logcat to XLog
         // SY <--

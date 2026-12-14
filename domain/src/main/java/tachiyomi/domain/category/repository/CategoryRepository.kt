@@ -39,5 +39,14 @@ interface CategoryRepository {
 
     suspend fun updateAllOrders(orderedIds: List<Long>)
 
+    // SY -->
+
+    /**
+     * Puts [categoryId] first. Its order is -1, so it stays ahead of every other category.
+     * Unknown ids pin the system category instead.
+     */
+    suspend fun pinFirst(categoryId: Long)
+    // SY <--
+
     suspend fun delete(categoryId: Long)
 }

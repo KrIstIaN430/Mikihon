@@ -27,7 +27,9 @@ import tachiyomi.domain.category.interactor.DeleteCategory
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.RenameCategory
 import tachiyomi.domain.category.interactor.ReorderCategory
+import tachiyomi.domain.category.interactor.SetDefaultCategory
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,6 +43,10 @@ class CategoryViewModel(
     private val deleteCategory: DeleteCategory,
     private val reorderCategory: ReorderCategory,
     private val renameCategory: RenameCategory,
+    // SY -->
+    private val setDefaultCategory: SetDefaultCategory,
+    private val libraryPreferences: LibraryPreferences,
+    // SY <--
 ) : ViewModel() {
 
     private val _events: Channel<CategoryEvent> = Channel()
@@ -51,9 +57,22 @@ class CategoryViewModel(
     val state: StateFlow<CategoryScreenState> = combine(
         getCategories.subscribe(),
         dialog,
-    ) { categories, dialog ->
+        // SY -->
+        libraryPreferences.defaultCategory.changes(),
+        // SY <--
+    ) { categories, dialog, /* SY --> */ defaultCategoryId /* SY <-- */ ->
+        // SY -->
+        val pinnedId = categories.firstOrNull { it.id == defaultCategoryId.toLong() }?.id
+            ?: categories.firstOrNull { it.isSystemCategory }?.id
+        val ordered = categories.sortedWith(
+            compareBy<Category> { it.id != pinnedId }.thenBy { it.order },
+        )
+        // SY <--
         CategoryScreenState.Success(
-            categories = categories.filterNot(Category::isSystemCategory),
+            // SY -->
+            categories = ordered,
+            defaultCategoryId = pinnedId,
+            // SY <--
             dialog = dialog,
         )
     }
@@ -67,6 +86,14 @@ class CategoryViewModel(
             }
         }
     }
+
+    // SY -->
+    fun setDefaultCategory(category: Category) {
+        viewModelScope.launch {
+            setDefaultCategory.set(category.id)
+        }
+    }
+    // SY <--
 
     fun deleteCategory(categoryId: Long) {
         viewModelScope.launch {
@@ -124,6 +151,9 @@ sealed interface CategoryScreenState {
     @Immutable
     data class Success(
         val categories: List<Category>,
+        // SY -->
+        val defaultCategoryId: Long? = null,
+        // SY <--
         val dialog: CategoryDialog? = null,
     ) : CategoryScreenState {
 

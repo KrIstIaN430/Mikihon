@@ -5,6 +5,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.model.NewCategory
 import tachiyomi.domain.category.model.SyncedCategory
 import tachiyomi.domain.category.repository.CategoryRepository
@@ -44,6 +45,10 @@ class CategoriesRestorer(
                         lastModifiedAt = it.lastModifiedAt,
                     )
                 },
+            )
+            val storedDefault = libraryPreferences.defaultCategory.get().toLong()
+            categoryRepository.pinFirst(
+                if (storedDefault < 0) Category.UNCATEGORIZED_ID else storedDefault,
             )
             categoryRepository.resetIsSyncing()
             return

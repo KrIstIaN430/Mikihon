@@ -85,7 +85,10 @@ data object SettingsLibraryScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.current
         val scope = rememberCoroutineScope()
-        val userCategoriesCount = allCategories.filterNot(Category::isSystemCategory).size
+        // SY -->
+        val userCategoriesCount = allCategories.size
+        val setDefaultCategory = remember { context.appGraph.setDefaultCategory }
+        // SY <--
 
         // For default category
         val ids = listOf(libraryPreferences.defaultCategory.defaultValue()) +
@@ -109,6 +112,19 @@ data object SettingsLibraryScreen : SearchableSettings {
                     preference = libraryPreferences.defaultCategory,
                     entries = ids.zip(labels).toMap(),
                     title = stringResource(MR.strings.default_category),
+                    // SY -->
+                    onValueChanged = { value ->
+                        scope.launch {
+                            val categoryId = if (value < 0) {
+                                Category.UNCATEGORIZED_ID
+                            } else {
+                                value.toLong()
+                            }
+                            setDefaultCategory.pin(categoryId)
+                        }
+                        true
+                    },
+                    // SY <--
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.categorizedDisplaySettings,

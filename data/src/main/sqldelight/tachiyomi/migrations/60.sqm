@@ -1,0 +1,4 @@
+-- SY-specific file
+-- Any category can be deleted, including the original default row, as long as the app keeps one.
+
+DROP TRIGGER IF EXISTS system_category_delete_trigger;

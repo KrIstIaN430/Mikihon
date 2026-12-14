@@ -66,6 +66,7 @@ import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
+import tachiyomi.domain.category.interactor.SetDefaultCategory
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -176,6 +177,7 @@ interface AppGraph : ViewModelGraph {
 
     // SY -->
     val getLibraryManga: GetLibraryManga
+    val setDefaultCategory: SetDefaultCategory
 
     // SY <--
     val resetViewerFlags: ResetViewerFlags
