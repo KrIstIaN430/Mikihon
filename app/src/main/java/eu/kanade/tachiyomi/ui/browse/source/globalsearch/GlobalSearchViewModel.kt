@@ -32,9 +32,17 @@ class GlobalSearchViewModel(
     sourceCategoryRepository: SourceCategoryRepository,
     // SY <--
 ) : SearchViewModel(
-    // SY -->
-    initialState = State(searchQuery = initialQuery, categoryFilter = initialCategoryId),
-    // SY <--
+    initialState = State(
+        searchQuery = initialQuery,
+        // SY -->
+        sourceFilter = if (sourcePreferences.pinnedSources.get().isEmpty()) {
+            SourceFilter.All
+        } else {
+            SourceFilter.PinnedOnly
+        },
+        categoryFilter = initialCategoryId,
+        // SY <--
+    ),
     sourcePreferences = sourcePreferences,
     sourceManager = sourceManager,
     extensionManager = extensionManager,
