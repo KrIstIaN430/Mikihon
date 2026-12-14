@@ -18,11 +18,6 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
@@ -33,6 +28,7 @@ import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.GetMergeSettings
 import tachiyomi.domain.manga.interactor.GetMergedEntriesById
+import tachiyomi.domain.manga.interactor.GetSkippedMergedChapters
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergedEntry
 import tachiyomi.domain.source.service.SourceManager
@@ -46,6 +42,7 @@ class MergedSource(
     private val sourceManager: SourceManager,
     private val getManga: GetManga,
     private val getMergedEntriesById: GetMergedEntriesById,
+    private val getSkippedMergedChapters: GetSkippedMergedChapters,
     private val getMergeSettings: GetMergeSettings,
     private val syncChaptersWithSource: SyncChaptersWithSource,
     private val updateManga: UpdateManga,
@@ -136,49 +133,74 @@ class MergedSource(
             "Manga merged entries are empty, chapters unavailable, merge is likely corrupted"
         }
 
-        val semaphore = Semaphore(5)
-        var exception: Exception? = null
-        return supervisorScope {
-            mangaEntries
-                .map { entry ->
-                    async {
-                        semaphore.withPermit {
-                            try {
-                                val (source, loadedManga, _) = entry.load()
-                                if (loadedManga != null && entry.fetchChapterUpdates) {
-                                    val results = updateMangaFromRemote(
-                                        source,
-                                        loadedManga,
-                                        fetchDetails = false,
-                                        fetchChapters = true,
-                                    ).getOrThrow().newChapters
+        val sourcesToFetch = mangaEntries
+            .filter { it.fetchChapterUpdates }
+            .sortedWith(compareBy({ it.chapterPriority }, { it.mangaId }))
+        val skipsByMangaId = getSkippedMergedChapters.await(sourcesToFetch.map { it.mangaId })
+            .groupBy({ it.mangaId }, { it.chapterNumber })
+            .mapValues { (_, numbers) -> numbers.toSet() }
 
-                                    if (downloadChapters && entry.downloadChapters) {
-                                        val chaptersToDownload = filterChaptersForDownload.await(manga, results)
-                                        if (chaptersToDownload.isNotEmpty()) {
-                                            downloadManager.downloadChapters(
-                                                loadedManga,
-                                                chaptersToDownload,
-                                            )
-                                        }
-                                    }
-                                    results
-                                } else {
-                                    emptyList()
-                                }
-                            } catch (e: Exception) {
-                                if (e is CancellationException) throw e
-                                exception = e
-                                emptyList()
-                            }
+        val newChapters = mutableListOf<Chapter>()
+        val checkedMangaIds = mutableListOf<Long>()
+        var failure: Exception? = null
+        var fetchedASource = false
+        for (entry in sourcesToFetch) {
+            var fetchedThisSource = false
+            val fetched = try {
+                val (source, loadedManga, _) = entry.load()
+                if (loadedManga == null) {
+                    continue
+                }
+                val chapters = updateMangaFromRemote(
+                    source,
+                    loadedManga,
+                    fetchDetails = false,
+                    fetchChapters = true,
+                ).getOrThrow().newChapters.also { results ->
+                    if (downloadChapters && entry.downloadChapters && results.isNotEmpty()) {
+                        val chaptersToDownload = filterChaptersForDownload.await(manga, results)
+                        if (chaptersToDownload.isNotEmpty()) {
+                            downloadManager.downloadChapters(loadedManga, chaptersToDownload)
                         }
                     }
                 }
-                .awaitAll()
-                .flatten()
-        }.also {
-            exception?.let { throw it }
+                fetchedASource = true
+                fetchedThisSource = true
+                chapters
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                failure = e
+                emptyList()
+            }
+            newChapters += fetched
+            if (!fetchedThisSource) continue
+            checkedMangaIds += entry.mangaId
+            val skippedOnEveryCheckedSource = openSkippedNumbers(checkedMangaIds, skipsByMangaId)
+            val hasUnskippedNewChapter = newChapters.any { chapter ->
+                chapter.chapterNumber !in skipsByMangaId[chapter.mangaId].orEmpty()
+            }
+            if (skippedOnEveryCheckedSource.isEmpty() && hasUnskippedNewChapter) {
+                break
+            }
         }
+        if (!fetchedASource) {
+            failure?.let { throw it }
+        }
+        return newChapters
+    }
+
+    /**
+     * Chapter numbers skipped on every source fetched so far. Those numbers are still open, so a
+     * later source is fetched even when an earlier source already returned other new chapters.
+     */
+    private fun openSkippedNumbers(
+        checkedMangaIds: List<Long>,
+        skipsByMangaId: Map<Long, Set<Double>>,
+    ): Set<Double> {
+        if (checkedMangaIds.isEmpty()) return emptySet()
+        return checkedMangaIds
+            .map { skipsByMangaId[it].orEmpty() }
+            .reduce(Set<Double>::intersect)
     }
 
     suspend fun MergedEntry.load(): LoadedMangaSource {

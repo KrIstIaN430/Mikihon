@@ -404,6 +404,7 @@ class RestoreRepositoryImpl(
         val entries = backupMergedEntries.mapNotNull { ref ->
             val entryManga = mangaRepository.getMangaByUrlAndSourceId(ref.mangaUrl, ref.mangaSourceId)
                 ?: return@mapNotNull null
+            mangaMergeRepository.replaceSkippedChapters(entryManga.id, ref.skippedChapterNumbers)
             MergedEntry(
                 id = -1,
                 mergeId = mergeMangaId,

@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergeSettings
 import tachiyomi.domain.manga.model.MergedEntry
+import tachiyomi.domain.manga.model.SkippedMergedChapter
 
 /**
  * SY-specific file
@@ -42,6 +43,18 @@ interface MangaMergeRepository {
     suspend fun getMergeMangaForDownloading(mergeId: Long): List<Manga>
 
     suspend fun getAllEntries(): List<MergedEntry>
+
+    suspend fun getSkippedChapters(mangaIds: List<Long>): List<SkippedMergedChapter>
+
+    suspend fun getSkippedChaptersByMergeId(mergeId: Long): List<SkippedMergedChapter>
+
+    suspend fun skipChapter(mangaId: Long, chapterNumber: Double)
+
+    suspend fun skipChapters(mangaId: Long, chapterNumbers: List<Double>)
+
+    suspend fun replaceSkippedChapters(mangaId: Long, chapterNumbers: List<Double>)
+
+    suspend fun restoreSkippedChapter(mangaId: Long, chapterNumber: Double)
 
     suspend fun applyMerge(
         staleMangaId: Long?,

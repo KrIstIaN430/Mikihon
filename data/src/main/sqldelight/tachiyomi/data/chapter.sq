@@ -191,7 +191,7 @@ WITH refs AS (
     FROM merged_entry
     WHERE merge_id = :mergeId
 ),
-base AS (
+entry_chapter AS (
     SELECT
         C.id, C.manga_id, C.remote_url, C.remote_name, C.remote_scanlator,
         C.remote_chapter_number, C.remote_date_upload, C.remote_order, C.remote_memo,
@@ -206,6 +206,37 @@ base AS (
     AND C.remote_scanlator = ES.scanlator
     WHERE :applyScanlatorFilter = 0
     OR ES.scanlator IS NULL
+),
+-- Skipped numbers are hidden. Most and Highest still count them so the winner does not change.
+base AS (
+    SELECT
+        src.id, src.manga_id, src.remote_url, src.remote_name, src.remote_scanlator,
+        src.remote_chapter_number, src.remote_date_upload, src.remote_order, src.remote_memo,
+        src.user_read, src.user_bookmark, src.user_last_page_read, src.state_date_fetch,
+        src.state_last_modified_at, src.state_version, src.state_is_syncing,
+        src.chapter_priority
+    FROM entry_chapter src
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM skipped_merged_chapter S
+        WHERE S.manga_id = src.manga_id
+        AND S.chapter_number = src.remote_chapter_number
+    )
+),
+most_source AS (
+    SELECT src.manga_id AS manga_id
+    FROM entry_chapter src
+    GROUP BY src.manga_id
+    ORDER BY COUNT(*) DESC, src.manga_id
+    LIMIT 1
+),
+highest_source AS (
+    SELECT src.manga_id AS manga_id
+    FROM entry_chapter src
+    WHERE src.remote_chapter_number >= 0
+    GROUP BY src.manga_id
+    ORDER BY MAX(src.remote_chapter_number) DESC, src.manga_id
+    LIMIT 1
 )
 SELECT
     B.id, B.manga_id, B.remote_url, B.remote_name, B.remote_scanlator,
@@ -227,20 +258,49 @@ OR (:sortMode = 2 AND (
         )
     )
 ))
-OR (:sortMode = 3 AND B.manga_id = (
-    SELECT B2.manga_id
-    FROM base B2
-    GROUP BY B2.manga_id
-    ORDER BY COUNT(*) DESC, B2.manga_id
-    LIMIT 1
+OR (:sortMode = 3 AND (
+    B.manga_id = (SELECT manga_id FROM most_source)
+    OR (
+        B.manga_id != (SELECT manga_id FROM most_source)
+        AND EXISTS (
+            SELECT 1
+            FROM skipped_merged_chapter S
+            WHERE S.manga_id = (SELECT manga_id FROM most_source)
+            AND S.chapter_number = B.remote_chapter_number
+        )
+        AND NOT EXISTS (
+            SELECT 1
+            FROM base B2
+            WHERE B2.remote_chapter_number = B.remote_chapter_number
+            AND B2.manga_id != (SELECT manga_id FROM most_source)
+            AND (
+                B2.chapter_priority < B.chapter_priority
+                OR (B2.chapter_priority = B.chapter_priority AND B2.manga_id < B.manga_id)
+            )
+        )
+    )
 ))
-OR (:sortMode = 4 AND B.manga_id = (
-    SELECT B2.manga_id
-    FROM base B2
-    WHERE B2.remote_chapter_number >= 0
-    GROUP BY B2.manga_id
-    ORDER BY MAX(B2.remote_chapter_number) DESC, B2.manga_id
-    LIMIT 1
+OR (:sortMode = 4 AND (
+    B.manga_id = (SELECT manga_id FROM highest_source)
+    OR (
+        B.manga_id != (SELECT manga_id FROM highest_source)
+        AND EXISTS (
+            SELECT 1
+            FROM skipped_merged_chapter S
+            WHERE S.manga_id = (SELECT manga_id FROM highest_source)
+            AND S.chapter_number = B.remote_chapter_number
+        )
+        AND NOT EXISTS (
+            SELECT 1
+            FROM base B2
+            WHERE B2.remote_chapter_number = B.remote_chapter_number
+            AND B2.manga_id != (SELECT manga_id FROM highest_source)
+            AND (
+                B2.chapter_priority < B.chapter_priority
+                OR (B2.chapter_priority = B.chapter_priority AND B2.manga_id < B.manga_id)
+            )
+        )
+    )
 ))
 -- chapter_priority first so PRIORITY mode comes back interleaved by source priority
 ORDER BY B.chapter_priority, B.manga_id, B.remote_order;

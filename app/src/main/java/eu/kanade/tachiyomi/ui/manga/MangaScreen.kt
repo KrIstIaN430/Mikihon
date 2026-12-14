@@ -45,6 +45,7 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSearchEvent
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.library.HiddenLibrarySession
 import eu.kanade.tachiyomi.ui.library.hiddenLibraryPinMatches
+import eu.kanade.tachiyomi.ui.manga.merged.CheckChapterSourceDialog
 import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsDialog
 import eu.kanade.tachiyomi.ui.manga.merged.EditMergedSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -283,6 +284,12 @@ fun MangaScreen(
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
         onMultiDeleteClicked = viewModel::showDeleteChapterDialog,
+        // SY -->
+        onSkipChapters = viewModel::skipChapters.takeIf { successState.mergedData != null },
+        onCheckAnotherSource = viewModel::showCheckChapterSource.takeIf {
+            (successState.mergedData?.entries?.size ?: 0) >= 2
+        },
+        // SY <--
         onChapterSwipe = viewModel::chapterSwipe,
         onChapterSelected = viewModel::toggleSelection,
         onAllChapterSelected = viewModel::toggleAllSelection,
@@ -426,6 +433,13 @@ fun MangaScreen(
                 viewModel = mergedVM,
                 onMangaClick = { navigator.push(MangaRoute(it.mangaId ?: return@EditMergedSettingsDialog)) },
                 onDismissRequest = viewModel::dismissDialog,
+            )
+        }
+        is MangaViewModel.Dialog.CheckChapterSource -> {
+            CheckChapterSourceDialog(
+                sources = dialog.sources,
+                onDismissRequest = viewModel::dismissDialog,
+                onSourceSelected = viewModel::checkChapterFromSource,
             )
         }
         // SY <--

@@ -73,12 +73,17 @@ class MangaBackupCreator(
 
             // SY -->
             if (manga.source == MERGED_SOURCE_ID) {
-                mangaObject.mergedEntries = mangaMergeRepository.getEntriesById(manga.id).map { ref ->
+                val mergedEntries = mangaMergeRepository.getEntriesById(manga.id)
+                val skippedByMangaId = mangaMergeRepository
+                    .getSkippedChapters(mergedEntries.map { it.mangaId })
+                    .groupBy({ it.mangaId }, { it.chapterNumber })
+                mangaObject.mergedEntries = mergedEntries.map { ref ->
                     val entryManga = mangaRepository.getMangaById(ref.mangaId)
                     BackupMergedEntry(
                         fetchChapterUpdates = ref.fetchChapterUpdates,
                         chapterPriority = ref.chapterPriority,
                         downloadChapters = ref.downloadChapters,
+                        skippedChapterNumbers = skippedByMangaId[ref.mangaId].orEmpty(),
                         mangaUrl = entryManga.url,
                         mangaSourceId = entryManga.source,
                     )

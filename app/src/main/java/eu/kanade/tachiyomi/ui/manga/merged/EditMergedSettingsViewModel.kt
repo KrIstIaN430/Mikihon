@@ -20,6 +20,8 @@ import tachiyomi.domain.manga.interactor.DeleteMergeById
 import tachiyomi.domain.manga.interactor.GetMergeSettings
 import tachiyomi.domain.manga.interactor.GetMergedEntriesById
 import tachiyomi.domain.manga.interactor.GetMergedMangaById
+import tachiyomi.domain.manga.interactor.GetSkippedMergedChapters
+import tachiyomi.domain.manga.interactor.SetSkippedMergedChapter
 import tachiyomi.domain.manga.interactor.UpdateMergedSettings
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergeSettings
@@ -39,6 +41,8 @@ class EditMergedSettingsViewModel(
     private val sourceManager: SourceManager,
     private val updateMergedSettings: UpdateMergedSettings,
     private val deleteMergeById: DeleteMergeById,
+    private val getSkippedMergedChapters: GetSkippedMergedChapters,
+    private val setSkippedMergedChapter: SetSkippedMergedChapter,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -55,6 +59,7 @@ class EditMergedSettingsViewModel(
             val sortMode: Int,
             val infoMangaId: Long?,
             val entries: List<Entry>,
+            val skippedChapters: List<SkippedChapter>,
             val pendingConfirm: PendingConfirm?,
         ) : State {
             val isReorderEnabled: Boolean
@@ -73,6 +78,12 @@ class EditMergedSettingsViewModel(
         val manga: Manga?,
         val entry: MergedEntry,
         val source: Source,
+    )
+
+    data class SkippedChapter(
+        val mangaId: Long,
+        val chapterNumber: Double,
+        val sourceName: String,
     )
 
     sealed class PendingConfirm(val title: StringResource, val text: StringResource) {
@@ -124,12 +135,35 @@ class EditMergedSettingsViewModel(
                     source = sourceManager.getOrStub(entryManga?.source ?: -1),
                 )
             }
+        val skippedChapters = getSkippedMergedChapters.awaitByMergeId(mangaId).map { skipped ->
+            val sourceName = entries.firstOrNull { it.entry.mangaId == skipped.mangaId }?.source?.toString().orEmpty()
+            SkippedChapter(
+                mangaId = skipped.mangaId,
+                chapterNumber = skipped.chapterNumber,
+                sourceName = sourceName,
+            )
+        }
         return State.Ready(
             sortMode = settings?.chapterSortMode ?: MergeSettings.CHAPTER_SORT_NONE,
             infoMangaId = settings?.infoMangaId,
             entries = entries,
+            skippedChapters = skippedChapters,
             pendingConfirm = null,
         )
+    }
+
+    fun restoreSkipped(mangaId: Long, chapterNumber: Double) {
+        viewModelScope.launch {
+            setSkippedMergedChapter.restore(mangaId, chapterNumber)
+            _state.update { current ->
+                val ready = current as? State.Ready ?: return@update current
+                ready.copy(
+                    skippedChapters = ready.skippedChapters.filterNot {
+                        it.mangaId == mangaId && it.chapterNumber == chapterNumber
+                    },
+                )
+            }
+        }
     }
 
     fun onSortModeChange(mode: Int) {

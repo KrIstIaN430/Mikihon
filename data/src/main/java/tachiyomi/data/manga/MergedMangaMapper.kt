@@ -2,6 +2,7 @@ package tachiyomi.data.manga
 
 import tachiyomi.domain.manga.model.MergeSettings
 import tachiyomi.domain.manga.model.MergedEntry
+import tachiyomi.domain.manga.model.SkippedMergedChapter
 
 /**
  * SY-specific file
@@ -34,6 +35,13 @@ object MergedMangaMapper {
             fetchChapterUpdates = fetchChapterUpdates,
             downloadChapters = downloadChapters,
             chapterPriority = chapterPriority.toInt(),
+        )
+    }
+
+    fun mapSkipped(mangaId: Long, chapterNumber: Double): SkippedMergedChapter {
+        return SkippedMergedChapter(
+            mangaId = mangaId,
+            chapterNumber = chapterNumber,
         )
     }
 }

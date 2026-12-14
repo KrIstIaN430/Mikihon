@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.system.toast
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
@@ -148,6 +149,20 @@ fun EditMergedSettingsDialog(
                             onDeleteClick = { viewModel.requestDelete(entry.entry) },
                             onToggleDownloadsClick = { viewModel.requestToggleDownloads(entry.entry.id) },
                             onToggleUpdatesClick = { viewModel.requestToggleUpdates(entry.entry.id) },
+                        )
+                    }
+                }
+                if (ready.skippedChapters.isNotEmpty()) {
+                    item(key = "skipped-header") {
+                        SectionHeader(text = stringResource(SYMR.strings.merge_skipped_chapters))
+                    }
+                    items(
+                        items = ready.skippedChapters,
+                        key = { "${it.mangaId}-${it.chapterNumber}" },
+                    ) { skipped ->
+                        SkippedChapterItem(
+                            skipped = skipped,
+                            onRestore = { viewModel.restoreSkipped(skipped.mangaId, skipped.chapterNumber) },
                         )
                     }
                 }
@@ -423,6 +438,38 @@ private fun ReorderableCollectionItemScope.MergedEntryItem(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SkippedChapterItem(
+    skipped: EditMergedSettingsViewModel.SkippedChapter,
+    onRestore: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(MR.strings.display_mode_chapter, formatChapterNumber(skipped.chapterNumber)),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = skipped.sourceName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TextButton(onClick = onRestore) {
+            Text(stringResource(MR.strings.action_restore))
         }
     }
 }

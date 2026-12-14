@@ -662,10 +662,14 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="merge_dedupe_priority">Priority</string>
     <string name="merge_dedupe_most">Most</string>
     <string name="merge_dedupe_highest">Highest</string>
-    <string name="merge_dedupe_keep_all_summary">Show every chapter from every entry, ordered by entry priority.</string>
+    <string name="merge_dedupe_keep_all_summary">Show every chapter from every entry, ordered by entry priority. Skipped chapters stay hidden.</string>
     <string name="merge_dedupe_priority_summary">Show each chapter once, from the highest entry below that has it.</string>
-    <string name="merge_dedupe_most_summary">Show only the chapters of the entry with the most chapters.</string>
-    <string name="merge_dedupe_highest_summary">Show only the chapters of the entry with the highest chapter number.</string>
+    <string name="merge_dedupe_most_summary">Show the chapters of the entry with the most chapters. A skipped chapter number is filled from the next entry that has it.</string>
+    <string name="merge_dedupe_highest_summary">Show the chapters of the entry with the highest chapter number. A skipped chapter number is filled from the next entry that has it.</string>
+    <string name="action_skip_chapter">Skip chapter</string>
+    <string name="action_check_another_source">Check another source</string>
+    <string name="merge_no_matching_chapter">%1$s has no matching chapter</string>
+    <string name="merge_skipped_chapters">Skipped chapters</string>
     <string name="merge_info_source">Info source</string>
     <string name="merge_drag_to_set_priority">Drag to set priority</string>
 

@@ -1,0 +1,9 @@
+-- SY-specific file
+
+CREATE TABLE IF NOT EXISTS skipped_merged_chapter(
+    manga_id INTEGER NOT NULL,
+    chapter_number REAL NOT NULL,
+    PRIMARY KEY(manga_id, chapter_number),
+    FOREIGN KEY(manga_id) REFERENCES manga (id)
+    ON DELETE CASCADE
+);

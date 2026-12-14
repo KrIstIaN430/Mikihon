@@ -79,6 +79,10 @@ fun MangaBottomActionMenu(
     onMarkPreviousAsReadClicked: (() -> Unit)? = null,
     onDownloadClicked: (() -> Unit)? = null,
     onDeleteClicked: (() -> Unit)? = null,
+    // SY -->
+    onSkipChapterClicked: (() -> Unit)? = null,
+    onCheckAnotherSourceClicked: (() -> Unit)? = null,
+    // SY <--
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -92,7 +96,20 @@ fun MangaBottomActionMenu(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             val haptic = LocalHapticFeedback.current
-            val confirm = remember { mutableStateListOf(false, false, false, false, false, false, false) }
+            val confirm = remember {
+                mutableStateListOf(
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    // SY -->
+                    false,
+                    // SY <--
+                )
+            }
             var resetJob by remember { mutableStateOf<Job?>(null) }
             val onLongClickItem: (Int) -> Unit = { toConfirmIndex ->
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -175,6 +192,42 @@ fun MangaBottomActionMenu(
                         onClick = onDeleteClicked,
                     )
                 }
+                // SY -->
+                if (onSkipChapterClicked != null || onCheckAnotherSourceClicked != null) {
+                    var mergeActionsOpen by remember { mutableStateOf(false) }
+                    Button(
+                        title = stringResource(MR.strings.label_more),
+                        icon = MaterialSymbols.Rounded.MoreVert,
+                        toConfirm = confirm[7],
+                        onLongClick = { onLongClickItem(7) },
+                        onClick = { mergeActionsOpen = true },
+                    ) {
+                        DropdownMenu(
+                            expanded = mergeActionsOpen,
+                            onDismissRequest = { mergeActionsOpen = false },
+                        ) {
+                            if (onSkipChapterClicked != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(SYMR.strings.action_skip_chapter)) },
+                                    onClick = {
+                                        mergeActionsOpen = false
+                                        onSkipChapterClicked()
+                                    },
+                                )
+                            }
+                            if (onCheckAnotherSourceClicked != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(SYMR.strings.action_check_another_source)) },
+                                    onClick = {
+                                        mergeActionsOpen = false
+                                        onCheckAnotherSourceClicked()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                // SY <--
             }
         }
     }

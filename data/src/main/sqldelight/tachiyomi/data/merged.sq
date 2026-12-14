@@ -29,6 +29,15 @@ CREATE TABLE merged_entry(
 
 CREATE INDEX merged_entry_merge_id_index ON merged_entry(merge_id);
 
+-- A skipped chapter number on one merged source. The chapter row stays; dedupe hides it.
+CREATE TABLE skipped_merged_chapter(
+    manga_id INTEGER NOT NULL,
+    chapter_number REAL NOT NULL,
+    PRIMARY KEY(manga_id, chapter_number),
+    FOREIGN KEY(manga_id) REFERENCES manga (id)
+    ON DELETE CASCADE
+);
+
 selectMerge:
 SELECT manga_id, chapter_sort_mode, info_manga_id
 FROM merge
@@ -57,6 +66,33 @@ selectAllEntries:
 SELECT
     _id, merge_id, manga_id, fetch_chapter_updates, download_chapters, chapter_priority
 FROM merged_entry;
+
+insertSkippedChapter:
+INSERT INTO skipped_merged_chapter(manga_id, chapter_number)
+VALUES (:mangaId, :chapterNumber)
+ON CONFLICT(manga_id, chapter_number) DO NOTHING;
+
+deleteSkippedChapter:
+DELETE FROM skipped_merged_chapter
+WHERE manga_id = :mangaId
+AND chapter_number = :chapterNumber;
+
+deleteSkippedByManga:
+DELETE FROM skipped_merged_chapter
+WHERE manga_id = :mangaId;
+
+selectSkippedByMangaIds:
+SELECT manga_id, chapter_number
+FROM skipped_merged_chapter
+WHERE manga_id IN :mangaIds;
+
+selectSkippedByMergeId:
+SELECT S.manga_id, S.chapter_number
+FROM skipped_merged_chapter S
+JOIN merged_entry ref
+ON ref.manga_id = S.manga_id
+WHERE ref.merge_id = :mergeId
+ORDER BY S.chapter_number, ref.chapter_priority, S.manga_id;
 
 insertEntry:
 INSERT INTO merged_entry(

@@ -112,6 +112,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.chapter.interactor.UpdateChapter
@@ -129,6 +130,7 @@ import tachiyomi.domain.manga.interactor.GetMergedEntriesById
 import tachiyomi.domain.manga.interactor.GetMergedMangaById
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.manga.interactor.SetMangaUserInfo
+import tachiyomi.domain.manga.interactor.SetSkippedMergedChapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaRemoteUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
@@ -139,6 +141,7 @@ import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.UpsertTrack
 import tachiyomi.domain.track.model.Track
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.sy.SYMR
 import tachiyomi.source.local.LocalSource
 import tachiyomi.source.local.isLocal
 import kotlin.math.floor
@@ -172,6 +175,8 @@ class MangaViewModel(
     private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId,
     private val getMergedMangaById: GetMergedMangaById,
     private val getMergedEntriesById: GetMergedEntriesById,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
+    private val setSkippedMergedChapter: SetSkippedMergedChapter,
     private val smartSearchMerge: SmartSearchMerge,
     private val getPagePreviews: GetPagePreviews,
     private val upsertTrack: UpsertTrack,
@@ -962,7 +967,7 @@ class MangaViewModel(
             // SY -->
             @Suppress("NAME_SHADOWING")
             val manga = mergedData?.manga?.get(chapter.mangaId) ?: manga
-            val source = mergedData?.sources?.find { manga.source == it.id }?.takeIf { mergedData.sources.size > 2 }
+            val source = mergedData?.sources?.find { manga.source == it.id }?.takeIf { mergedData.sources.size >= 2 }
             // SY <--
             val downloaded = isLocal || chapter.id in downloadedChapterIds
             val downloadState = when {
@@ -1482,6 +1487,10 @@ class MangaViewModel(
         // SY -->
         data class EditMangaInfo(val manga: Manga) : Dialog
         data object EditMergedSettings : Dialog
+        data class CheckChapterSource(
+            val chapter: Chapter,
+            val sources: List<MergedSourceOption>,
+        ) : Dialog
         // SY <--
 
         data object SettingsSheet : Dialog
@@ -1523,6 +1532,80 @@ class MangaViewModel(
 
     fun showEditMergedSettingsDialog() {
         dialog.value = Dialog.EditMergedSettings
+    }
+
+    fun skipChapters(chapters: List<Chapter>) {
+        viewModelScope.launch {
+            chapters.filter { it.isRecognizedNumber }.forEach { chapter ->
+                setSkippedMergedChapter.skip(chapter.mangaId, chapter.chapterNumber)
+            }
+            toggleAllSelection(false)
+        }
+    }
+
+    fun showCheckChapterSource(chapter: Chapter) {
+        val merged = successState?.mergedData ?: return
+        val sources = merged.entries
+            .filter { it.mangaId != chapter.mangaId }
+            .sortedBy { it.chapterPriority }
+            .map { entry ->
+                val entryManga = merged.manga[entry.mangaId]
+                val source = merged.sources.find { it.id == entryManga?.source }
+                MergedSourceOption(
+                    mangaId = entry.mangaId,
+                    name = source?.toString() ?: entryManga?.title.orEmpty(),
+                )
+            }
+        if (sources.isEmpty()) return
+        dialog.value = Dialog.CheckChapterSource(chapter, sources)
+    }
+
+    fun checkChapterFromSource(mangaId: Long) {
+        val request = dialog.value as? Dialog.CheckChapterSource ?: return
+        val chapter = request.chapter
+        val sourceName = request.sources.firstOrNull { it.mangaId == mangaId }?.name.orEmpty()
+        dialog.value = null
+        viewModelScope.launch {
+            isRefreshingData.value = true
+            try {
+                val child = getManga.await(mangaId) ?: return@launch
+                updateMangaFromRemote(
+                    manga = child,
+                    fetchDetails = false,
+                    fetchChapters = true,
+                    manualFetch = true,
+                ).getOrThrow()
+                val chapters = getChaptersByMangaId.await(mangaId)
+                val excluded = getExcludedScanlators.await(mangaId)
+                val matched = chapter.isRecognizedNumber &&
+                    chapters.any { candidate ->
+                        candidate.isRecognizedNumber &&
+                            candidate.chapterNumber == chapter.chapterNumber &&
+                            candidate.scanlator.orEmpty() !in excluded
+                    }
+                if (matched) {
+                    // Skip every other copy of this number so the chosen source is the one left showing.
+                    setSkippedMergedChapter.restore(mangaId, chapter.chapterNumber)
+                    successState?.mergedData?.entries.orEmpty()
+                        .map { it.mangaId }
+                        .filter { it != mangaId }
+                        .forEach { otherMangaId ->
+                            setSkippedMergedChapter.skip(otherMangaId, chapter.chapterNumber)
+                        }
+                    toggleAllSelection(false)
+                } else {
+                    snackbarHostState.showSnackbar(
+                        message = context.stringResource(SYMR.strings.merge_no_matching_chapter, sourceName),
+                    )
+                }
+            } catch (_: CancellationException) {
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage })
+            } finally {
+                isRefreshingData.value = false
+            }
+        }
     }
     // SY <--
 
@@ -1653,6 +1736,11 @@ data class MergedMangaData(
     val entries: List<MergedEntry>,
     val manga: Map<Long, Manga>,
     val sources: List<Source>,
+)
+
+data class MergedSourceOption(
+    val mangaId: Long,
+    val name: String,
 )
 
 @Immutable

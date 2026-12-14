@@ -93,6 +93,7 @@ class MangaRestorer(
                         fetchChapterUpdates = ref.fetchChapterUpdates,
                         downloadChapters = ref.downloadChapters,
                         chapterPriority = ref.chapterPriority,
+                        skippedChapterNumbers = ref.skippedChapterNumbers,
                     )
                 },
                 mergeSettings = resolveMergeSettings(backupManga),

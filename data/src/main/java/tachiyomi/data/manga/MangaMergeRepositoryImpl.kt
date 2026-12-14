@@ -12,6 +12,7 @@ import tachiyomi.data.subscribeToOneOrNull
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergeSettings
 import tachiyomi.domain.manga.model.MergedEntry
+import tachiyomi.domain.manga.model.SkippedMergedChapter
 import tachiyomi.domain.manga.repository.MangaMergeRepository
 
 /**
@@ -156,6 +157,57 @@ class MangaMergeRepositoryImpl(
         return database.mergedQueries
             .selectAllEntries(MergedMangaMapper::mapEntry)
             .awaitAsList()
+    }
+
+    override suspend fun getSkippedChapters(mangaIds: List<Long>): List<SkippedMergedChapter> {
+        if (mangaIds.isEmpty()) return emptyList()
+        return database.mergedQueries
+            .selectSkippedByMangaIds(mangaIds, MergedMangaMapper::mapSkipped)
+            .awaitAsList()
+    }
+
+    override suspend fun getSkippedChaptersByMergeId(mergeId: Long): List<SkippedMergedChapter> {
+        return database.mergedQueries
+            .selectSkippedByMergeId(mergeId, MergedMangaMapper::mapSkipped)
+            .awaitAsList()
+    }
+
+    override suspend fun skipChapter(mangaId: Long, chapterNumber: Double) {
+        database.mergedQueries.insertSkippedChapter(
+            mangaId = mangaId,
+            chapterNumber = chapterNumber,
+        )
+    }
+
+    override suspend fun skipChapters(mangaId: Long, chapterNumbers: List<Double>) {
+        if (chapterNumbers.isEmpty()) return
+        database.transaction {
+            chapterNumbers.forEach { chapterNumber ->
+                database.mergedQueries.insertSkippedChapter(
+                    mangaId = mangaId,
+                    chapterNumber = chapterNumber,
+                )
+            }
+        }
+    }
+
+    override suspend fun replaceSkippedChapters(mangaId: Long, chapterNumbers: List<Double>) {
+        database.transaction {
+            database.mergedQueries.deleteSkippedByManga(mangaId)
+            chapterNumbers.forEach { chapterNumber ->
+                database.mergedQueries.insertSkippedChapter(
+                    mangaId = mangaId,
+                    chapterNumber = chapterNumber,
+                )
+            }
+        }
+    }
+
+    override suspend fun restoreSkippedChapter(mangaId: Long, chapterNumber: Double) {
+        database.mergedQueries.deleteSkippedChapter(
+            mangaId = mangaId,
+            chapterNumber = chapterNumber,
+        )
     }
 
     override suspend fun applyMerge(

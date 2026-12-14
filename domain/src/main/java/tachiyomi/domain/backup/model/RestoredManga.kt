@@ -33,6 +33,7 @@ data class RestoredMergedEntry(
     val fetchChapterUpdates: Boolean,
     val downloadChapters: Boolean,
     val chapterPriority: Int,
+    val skippedChapterNumbers: List<Double> = emptyList(),
 )
 
 data class RestoredMergeSettings(

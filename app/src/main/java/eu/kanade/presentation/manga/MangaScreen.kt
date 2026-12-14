@@ -164,6 +164,10 @@ fun MangaScreen(
     onMultiMarkAsReadClicked: (List<Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
+    // SY -->
+    onSkipChapters: ((List<Chapter>) -> Unit)? = null,
+    onCheckAnotherSource: ((Chapter) -> Unit)? = null,
+    // SY <--
 
     // For chapter swipe
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
@@ -224,6 +228,10 @@ fun MangaScreen(
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
+            // SY -->
+            onSkipChapters = onSkipChapters,
+            onCheckAnotherSource = onCheckAnotherSource,
+            // SY <--
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
             onAllChapterSelected = onAllChapterSelected,
@@ -273,6 +281,10 @@ fun MangaScreen(
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
+            // SY -->
+            onSkipChapters = onSkipChapters,
+            onCheckAnotherSource = onCheckAnotherSource,
+            // SY <--
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
             onAllChapterSelected = onAllChapterSelected,
@@ -334,6 +346,10 @@ private fun MangaScreenSmallImpl(
     onMultiMarkAsReadClicked: (List<Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
+    // SY -->
+    onSkipChapters: ((List<Chapter>) -> Unit)?,
+    onCheckAnotherSource: ((Chapter) -> Unit)?,
+    // SY <--
 
     // For chapter swipe
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
@@ -412,6 +428,10 @@ private fun MangaScreenSmallImpl(
                 onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
                 onDownloadChapter = onDownloadChapter,
                 onMultiDeleteClicked = onMultiDeleteClicked,
+                // SY -->
+                onSkipChapters = onSkipChapters,
+                onCheckAnotherSource = onCheckAnotherSource,
+                // SY <--
                 fillFraction = 1f,
             )
         },
@@ -653,6 +673,10 @@ fun MangaScreenLargeImpl(
     onMultiMarkAsReadClicked: (List<Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
+    // SY -->
+    onSkipChapters: ((List<Chapter>) -> Unit)?,
+    onCheckAnotherSource: ((Chapter) -> Unit)?,
+    // SY <--
 
     // For swipe actions
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
@@ -724,6 +748,10 @@ fun MangaScreenLargeImpl(
                 onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
                 onDownloadChapter = onDownloadChapter,
                 onMultiDeleteClicked = onMultiDeleteClicked,
+                // SY -->
+                onSkipChapters = onSkipChapters,
+                onCheckAnotherSource = onCheckAnotherSource,
+                // SY <--
                 fillFraction = 0.5f,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -903,6 +931,10 @@ private fun SharedMangaBottomActionMenu(
     onMarkPreviousAsReadClicked: (Chapter) -> Unit,
     onDownloadChapter: ((List<ChapterList.Item>, ChapterDownloadAction) -> Unit)?,
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
+    // SY -->
+    onSkipChapters: ((List<Chapter>) -> Unit)?,
+    onCheckAnotherSource: ((Chapter) -> Unit)?,
+    // SY <--
     fillFraction: Float,
     modifier: Modifier = Modifier,
 ) {
@@ -934,6 +966,14 @@ private fun SharedMangaBottomActionMenu(
         }.takeIf {
             selected.fastAny { it.downloadState == Download.State.DOWNLOADED }
         },
+        // SY -->
+        onSkipChapterClicked = onSkipChapters?.let { skip ->
+            { skip(selected.fastMap { it.chapter }) }
+        }?.takeIf { selected.fastAny { it.chapter.isRecognizedNumber } },
+        onCheckAnotherSourceClicked = onCheckAnotherSource?.let { check ->
+            { check(selected[0].chapter) }
+        }?.takeIf { selected.size == 1 && selected[0].chapter.isRecognizedNumber },
+        // SY <--
     )
 }
 

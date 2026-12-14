@@ -17,6 +17,7 @@ data class BackupMergedEntry(
     @ProtoNumber(3) var chapterSortMode: Int = 0,
     @ProtoNumber(4) var chapterPriority: Int = 0,
     @ProtoNumber(5) var downloadChapters: Boolean = false,
+    @ProtoNumber(6) var skippedChapterNumbers: List<Double> = emptyList(),
     @ProtoNumber(7) var mangaUrl: String = "",
     @ProtoNumber(8) var mangaSourceId: Long = 0,
 )
