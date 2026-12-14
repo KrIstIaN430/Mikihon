@@ -199,8 +199,9 @@ Keep `README.md` in this shape when editing it:
 
 - The intro calls Mikihon a less hentai-focused fork of TachiyomiSY with features of its own, and says the hentai
   features still exist: E-Hentai and ExHentai start off and are turned on under Settings → E-Hentai.
-- The base TachiyomiSY commit is the short 9-character hash, linked to the full commit. Keep it equal to the one in
-  `changelog.md` and `app/src/main/res/raw/changelog_release.xml`.
+- The base TachiyomiSY commit is the one the latest release is built on, as the short 9-character hash linked to the
+  full commit. Keep it equal to the one in `changelog.md` and `app/src/main/res/raw/changelog_release.xml`. Update the
+  README with each release, including any features the release adds from Mikihon, TachiyomiSY or Mihon.
 - Features come in three lists, in this order: Mikihon's, TachiyomiSY's, Mihon's. Mikihon items are short bold
   highlights written for newcomers, without settings paths (those go in the changelog). The TachiyomiSY and Mihon
   lists follow TachiyomiSY's README; drop or reword only items Mikihon removed or changed.
