@@ -677,6 +677,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="mangadex_add_to_follows">Add to MangaDex follows</string>
     <string name="mangadex_follows">MangaDex follows</string>
     <string name="random">Random</string>
+    <string name="action_open_random_unread">Open Random With Unread Chapters</string>
     <string name="mangadex_push_favorites_to_mangadex">Sync library entries to MangaDex</string>
     <string name="mangadex_push_favorites_to_mangadex_summary">Syncs any non MdList tracked entries to MangaDex as reading.</string>
     <string name="community_recommendations">Community recommendations</string>

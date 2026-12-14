@@ -1008,8 +1008,9 @@ class LibraryViewModel(
     }
 
     fun getRandomLibraryItemForCurrentCategory(): LibraryItem? {
-        val state = state.value
-        return state.getItemsForCategoryId(state.activeCategory?.id).randomOrNull()
+        // SY -->
+        return state.value.getRandomUnreadItem()
+        // SY <--
     }
 
     fun showSettingsDialog() {
@@ -1445,6 +1446,25 @@ class LibraryViewModel(
         fun getItemsForCategory(category: Category): List<LibraryItem> {
             return groupedFavorites[category].orEmpty().mapNotNull { libraryData.favoritesById[it] }
         }
+
+        // SY -->
+        fun getRandomUnreadItem(): LibraryItem? {
+            val category = activeCategory ?: return null
+            val ids = groupedFavorites[category].orEmpty()
+            val favoritesById = libraryData.favoritesById
+            var match: LibraryItem? = null
+            var unreadSeen = 0
+            for (id in ids) {
+                val item = favoritesById[id] ?: continue
+                if (item.unreadCount <= 0L) continue
+                unreadSeen++
+                if (Random.nextInt(unreadSeen) == 0) {
+                    match = item
+                }
+            }
+            return match
+        }
+        // SY <--
 
         fun getItemCountForCategory(category: Category): Int? {
             return if (showMangaCount || !searchQuery.isNullOrEmpty()) groupedFavorites[category]?.size else null
