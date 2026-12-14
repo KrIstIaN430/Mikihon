@@ -6,7 +6,7 @@ Mikihon is a free and open source manga reader for Android 8.0 and above.
 
 It is [Kristian](https://github.com/KrIstIaN430)'s fork of [TachiyomiSY](https://github.com/jobobby04/tachiyomiSY), made less hentai-focused and with features of its own. The hentai features are all still there. E-Hentai and ExHentai start turned off, and you can turn them on under Settings → E-Hentai.
 
-This tree is TachiyomiSY commit [`a20b9e833`](https://github.com/jobobby04/tachiyomiSY/commit/a20b9e833b63896f7e471268f8f6717fa7707e08), plus Mikihon's own changes. TachiyomiSY is a fork of [Mihon](https://github.com/mihonapp/mihon). Mihon commits are brought in by cherry-picking onto `master`, not by merging.
+The latest release is based on TachiyomiSY commit [`a20b9e833`](https://github.com/jobobby04/tachiyomiSY/commit/a20b9e833b63896f7e471268f8f6717fa7707e08), plus Mikihon's own changes. This page is updated with each release, and a release may add features from Mikihon, TachiyomiSY or Mihon. TachiyomiSY is a fork of [Mihon](https://github.com/mihonapp/mihon). Mihon commits are brought in by cherry-picking onto `master`, not by merging.
 
 ## Features
 
