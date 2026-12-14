@@ -3,6 +3,9 @@ on:
   push:
    branches:
     - 'release'
+  # SY -->
+  workflow_dispatch:
+  # SY <--
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
