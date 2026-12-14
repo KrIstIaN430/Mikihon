@@ -1,0 +1,10 @@
+-- SY-specific file
+--
+-- The system category was created with flags 0, alphabetical descending. Set the ascending bit
+-- when that sort is still untouched.
+
+UPDATE category
+SET flags = flags | 64
+WHERE id = 0
+  AND (flags & 60) = 0
+  AND (flags & 64) = 0;
