@@ -17,5 +17,19 @@ local.properties
 
 # SY ignores
 google-services.json
+.kiro/
 /app/src/main/assets/client_secrets.json
 *.apk
+
+# Source artwork. Root patterns catch a file before it is moved into artwork/
+/artwork/
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.gif
+/*.bmp
+/*.tif
+/*.tiff
+/*.heic
+/*.avif

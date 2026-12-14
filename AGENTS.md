@@ -1,6 +1,6 @@
-# Mihon
+# Mikihon
 
-TachiyomiSY is a fork of [Mihon](https://github.com/mihonapp/mihon) — an Android manga reader (Kotlin, Jetpack Compose, Gradle Kotlin DSL). All development happens on `master`. New Mihon commits are brought in by **cherry-picking** from the `mihon` remote (upstream), not by merging.
+Mikihon is a fork of [TachiyomiSY](https://github.com/jobobby04/tachiyomiSY), which is a fork of [Mihon](https://github.com/mihonapp/mihon) — an Android manga reader (Kotlin, Jetpack Compose, Gradle Kotlin DSL). All development happens on `master`. New Mihon commits are brought in by **cherry-picking** from the `mihon` remote (upstream), not by merging.
 
 IMPORTANT: When applicable, prefer using android-studio-index MCP tools for code navigation and refactoring.
 
@@ -29,6 +29,7 @@ IMPORTANT: When applicable, prefer using android-studio-index MCP tools for code
 
 - Stay on the task and match the surrounding code. Report unrelated issues instead of fixing them.
 - Don't touch `gradle/` unless asked.
+- Image files the user adds are source artwork. Keep them in `artwork/` (`.gitignore` excludes that directory and image files left in the repo root) and copy them byte for byte into resources. Don't resample, re-encode, or delete the file in `artwork/`.
 
 ## Verification
 
