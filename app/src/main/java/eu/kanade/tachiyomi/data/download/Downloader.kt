@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -114,6 +115,9 @@ class Downloader(
     @Volatile
     private var downloaderJob: Job? = null
 
+    @Volatile
+    private var runId = 0L
+
     /**
      * Whether the downloader is running.
      */
@@ -138,7 +142,7 @@ class Downloader(
      *
      * @return true if the downloader is started, false otherwise.
      */
-    suspend fun start(): Boolean = lock.withLock { startLocked() }
+    suspend fun start(): Long? = lock.withLock { startLocked() }
 
     /**
      * Stops the downloader.
@@ -173,26 +177,41 @@ class Downloader(
         notifier.dismissProgress()
     }
 
-    private fun startLocked(): Boolean {
-        if (isRunning || queueState.value.isEmpty()) {
-            return false
+    fun ownsRun(id: Long): Boolean = runId == id && isRunning
+
+    private fun startLocked(keepRun: Boolean = false): Long? {
+        val job = downloaderJob
+        val stillRunning = job != null && job.isActive && !job.isCancelled
+        if (stillRunning) {
+            // The previous worker was replaced. Hand this run to the new worker so the old one
+            // does not stop it on the way out.
+            runId += 1
+            return runId
+        }
+        if (queueState.value.isEmpty()) {
+            return null
         }
 
         val pending = queueState.value.filter { it.status != Download.State.DOWNLOADED }
+        if (pending.isEmpty()) {
+            return null
+        }
         pending.forEach { if (it.status != Download.State.QUEUE) it.status = Download.State.QUEUE }
 
         isPaused = false
-
+        // A queue edit restarts this job under the worker that is already watching the run.
+        // A new id would make that worker leave, and nothing would enqueue another one.
+        if (!keepRun) runId += 1
         launchDownloaderJob()
-
-        return pending.isNotEmpty()
+        return runId
     }
 
     private fun stopLocked(reason: String? = null) {
         cancelDownloaderJob()
+        // Stopping is an interruption, not a failed chapter. Leave it queued so it can resume.
         queueState.value
             .filter { it.status == Download.State.DOWNLOADING }
-            .forEach { it.status = Download.State.ERROR }
+            .forEach { it.status = Download.State.QUEUE }
 
         if (reason != null) {
             notifier.onWarning(reason)
@@ -338,7 +357,7 @@ class Downloader(
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e)
-            notifier.onError(e.message)
+            notifier.onError(e.described())
             stopIfCurrent(owner)
         } finally {
             // Also when the chapter fails before its pages, so the source moves on to the next one
@@ -366,6 +385,14 @@ class Downloader(
 
         val source = sourceManager.get(manga.source) as? HttpSource ?: return false
         val wasEmpty = queueState.value.isEmpty()
+        val requestedIds = chapters.mapTo(HashSet()) { it.id }
+        val failed = queueState.value.filter {
+            it.chapter.id in requestedIds && it.status == Download.State.ERROR
+        }
+        failed.forEach { download ->
+            download.pages = null
+            download.status = Download.State.QUEUE
+        }
         val chaptersToQueue = withContext(Dispatchers.IO) {
             val downloadedChapterIds = provider.findDownloadedChapterIds(chapters, manga, source)
             val queuedChapterIds = queueState.value.mapTo(HashSet()) { it.chapter.id }
@@ -409,7 +436,7 @@ class Downloader(
                 return true
             }
         }
-        return false
+        return autoStart && failed.isNotEmpty() && !isRunning
     }
 
     /**
@@ -423,7 +450,7 @@ class Downloader(
         val mangaDir =
             provider.getMangaDir(/* SY --> */ download.manga.ogTitle /* SY <-- */, download.source).getOrElse { e ->
                 download.status = Download.State.ERROR
-                notifier.onError(e.message, download.chapter.name, download.manga.title, download.manga.id)
+                notifier.onError(e.described(), download.chapter.name, download.manga.title, download.manga.id)
                 return
             }
 
@@ -507,7 +534,16 @@ class Downloader(
             // Do after download completes
 
             if (!isDownloadSuccessful(download, tmpDir)) {
+                val pageError = download.pages.orEmpty().firstNotNullOfOrNull { page ->
+                    (page.status as? Page.State.Error)?.error
+                }
                 download.status = Download.State.ERROR
+                notifier.onError(
+                    pageError?.described() ?: context.stringResource(MR.strings.download_notifier_unknown_error),
+                    download.chapter.name,
+                    download.manga.title,
+                    download.manga.id,
+                )
                 return
             }
 
@@ -534,7 +570,7 @@ class Downloader(
             // If the page list threw, it will resume here
             logcat(LogPriority.ERROR, error)
             download.status = Download.State.ERROR
-            notifier.onError(error.message, download.chapter.name, download.manga.title, download.manga.id)
+            notifier.onError(error.described(), download.chapter.name, download.manga.title, download.manga.id)
         }
     }
 
@@ -573,12 +609,13 @@ class Downloader(
             page.status = Page.State.Ready
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
-            // A cancelled image call fails its read with an IOException
+            // A cancelled image call fails its read with an IOException, which is not a failed chapter
+            if (!currentCoroutineContext().isActive) throw CancellationException(e.message, e)
             currentCoroutineContext().ensureActive()
             // Mark this page as error and allow to download the remaining
             page.progress = 0
             page.status = Page.State.Error(e)
-            notifier.onError(e.message, download.chapter.name, download.manga.title, download.manga.id)
+            notifier.onError(e.described(), download.chapter.name, download.manga.title, download.manga.id)
         }
     }
 
@@ -705,7 +742,20 @@ class Downloader(
                 else -> true
             }
         }
-        return downloadedImagesCount == downloadPageCount
+        // Extra files in the folder are not a failed chapter. A missing page still is.
+        return downloadedImagesCount >= downloadPageCount
+    }
+
+    private fun Throwable.described(): String {
+        val text = message?.trim().orEmpty()
+        if (text.isNotEmpty()) {
+            return text
+        }
+        val causeText = cause?.message?.trim().orEmpty()
+        if (causeText.isNotEmpty()) {
+            return causeText
+        }
+        return javaClass.simpleName
     }
 
     /**
@@ -888,7 +938,7 @@ class Downloader(
         edit()
 
         if (wasRunning) {
-            if (queueState.value.isEmpty()) stopLocked() else startLocked()
+            if (queueState.value.isEmpty()) stopLocked() else startLocked(keepRun = true)
         }
     }
 

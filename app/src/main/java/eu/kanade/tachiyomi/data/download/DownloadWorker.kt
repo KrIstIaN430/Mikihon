@@ -66,18 +66,19 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
             return Result.failure()
         }
 
-        if (!downloader.start()) return Result.failure()
+        val runId = downloader.start() ?: return Result.failure()
 
         try {
             setForegroundSafely()
 
-            while (networkIssue == null && downloader.isRunning) {
+            while (networkIssue == null && downloader.ownsRun(runId)) {
                 delay(1.seconds)
                 networkIssue = networkIssue()
             }
         } finally {
-            // Stopped by WorkManager means already canceled, and taking the lock would then throw instead of stopping
-            if (downloader.isRunning && (networkIssue != null || isStopped)) {
+            // A replaced worker is stopped after the next one has already started. Only the worker that
+            // still owns the run may stop it, or the new run is marked as a failed chapter.
+            if ((networkIssue != null || isStopped) && downloader.ownsRun(runId)) {
                 withContext(NonCancellable) { downloader.stop(networkIssue) }
             }
         }

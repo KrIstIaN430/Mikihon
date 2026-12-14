@@ -10,6 +10,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -38,12 +39,27 @@ class DownloadQueueViewModel(
     val isDownloaderRunning = downloadManager.isDownloaderRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
 
+    private var downloadToggle: Job? = null
+
     fun startDownloads() {
-        downloadManager.startDownloads()
+        toggleDownloads(pause = false)
     }
 
     fun pauseDownloads() {
-        viewModelScope.launch { downloadManager.pauseDownloads() }
+        toggleDownloads(pause = true)
+    }
+
+    private fun toggleDownloads(pause: Boolean) {
+        val previous = downloadToggle
+        downloadToggle = viewModelScope.launch {
+            // A tap while the last one is still stopping used to be ignored, so Resume did nothing.
+            previous?.join()
+            if (pause) {
+                downloadManager.pauseDownloads()
+            } else {
+                downloadManager.startDownloads()
+            }
+        }
     }
 
     fun clearQueue() {
