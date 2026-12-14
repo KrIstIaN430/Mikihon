@@ -8,8 +8,6 @@ It is [Kristian](https://github.com/KrIstIaN430)'s fork of [TachiyomiSY](https:/
 
 This tree is TachiyomiSY commit [`a20b9e833`](https://github.com/jobobby04/tachiyomiSY/commit/a20b9e833b63896f7e471268f8f6717fa7707e08), plus Mikihon's own changes. TachiyomiSY is a fork of [Mihon](https://github.com/mihonapp/mihon). Mihon commits are brought in by cherry-picking onto `master`, not by merging.
 
-![screenshots of app](./.github/readme-images/screens.png)
-
 ## Features
 
 Features of Mikihon include:
