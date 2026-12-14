@@ -60,7 +60,10 @@ private val ContinueReadingButtonIconSizeSmall = 16.dp
 private val ContinueReadingButtonIconSizeLarge = 20.dp
 
 private val ContinueReadingButtonGridPadding = 6.dp
-private val ContinueReadingButtonListSpacing = 8.dp
+
+// SY -->
+private val ContinueReadingButtonGap = 4.dp
+// SY <--
 
 private const val GRID_SELECTED_COVER_ALPHA = 0.76f
 
@@ -96,20 +99,21 @@ fun MangaCompactGridItem(
             },
             badgesStart = coverBadgeStart,
             badgesEnd = coverBadgeEnd,
+            // SY -->
+            topEndBadgeInset = continueReadingTopEndInset(onClickContinueReading != null),
+            // SY <--
             content = {
                 if (title != null) {
-                    CoverTextOverlay(
-                        title = title,
-                        onClickContinueReading = onClickContinueReading,
-                    )
-                } else if (onClickContinueReading != null) {
+                    CoverTextOverlay(title = title)
+                }
+                if (onClickContinueReading != null) {
                     ContinueReadingButton(
                         size = ContinueReadingButtonSizeLarge,
                         iconSize = ContinueReadingButtonIconSizeLarge,
                         onClick = onClickContinueReading,
                         modifier = Modifier
                             .padding(ContinueReadingButtonGridPadding)
-                            .align(Alignment.BottomEnd),
+                            .align(Alignment.TopEnd),
                     )
                 }
             },
@@ -123,7 +127,6 @@ fun MangaCompactGridItem(
 @Composable
 private fun BoxScope.CoverTextOverlay(
     title: String,
-    onClickContinueReading: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -156,17 +159,6 @@ private fun BoxScope.CoverTextOverlay(
             ),
             minLines = 1,
         )
-        if (onClickContinueReading != null) {
-            ContinueReadingButton(
-                size = ContinueReadingButtonSizeSmall,
-                iconSize = ContinueReadingButtonIconSizeSmall,
-                onClick = onClickContinueReading,
-                modifier = Modifier.padding(
-                    end = ContinueReadingButtonGridPadding,
-                    bottom = ContinueReadingButtonGridPadding,
-                ),
-            )
-        }
     }
 }
 
@@ -203,6 +195,9 @@ fun MangaComfortableGridItem(
                 },
                 badgesStart = coverBadgeStart,
                 badgesEnd = coverBadgeEnd,
+                // SY -->
+                topEndBadgeInset = continueReadingTopEndInset(onClickContinueReading != null),
+                // SY <--
                 content = {
                     if (onClickContinueReading != null) {
                         ContinueReadingButton(
@@ -211,7 +206,7 @@ fun MangaComfortableGridItem(
                             onClick = onClickContinueReading,
                             modifier = Modifier
                                 .padding(ContinueReadingButtonGridPadding)
-                                .align(Alignment.BottomEnd),
+                                .align(Alignment.TopEnd),
                         )
                     }
                 },
@@ -236,6 +231,8 @@ private fun MangaGridCover(
     cover: @Composable BoxScope.() -> Unit = {},
     badgesStart: (@Composable RowScope.() -> Unit)? = null,
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
+    /* SY --> */
+    topEndBadgeInset: Dp = 0.dp, /* SY <-- */
     content: @Composable (BoxScope.() -> Unit)? = null,
 ) {
     Box(
@@ -257,7 +254,12 @@ private fun MangaGridCover(
         if (badgesEnd != null) {
             BadgeGroup(
                 modifier = Modifier
-                    .padding(4.dp)
+                    .padding(
+                        start = 4.dp,
+                        top = 4.dp,
+                        end = 4.dp + /* SY --> */ topEndBadgeInset /* SY <-- */,
+                        bottom = 4.dp,
+                    )
                     .align(Alignment.TopEnd),
                 content = badgesEnd,
             )
@@ -350,12 +352,22 @@ fun MangaListItem(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MangaCover.Square(
-            modifier = Modifier
-                .fillMaxHeight()
-                .alpha(coverAlpha),
-            data = coverData,
-        )
+        Box(modifier = Modifier.fillMaxHeight()) {
+            MangaCover.Square(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .alpha(coverAlpha),
+                data = coverData,
+            )
+            if (onClickContinueReading != null) {
+                ContinueReadingButton(
+                    size = ContinueReadingButtonSizeSmall,
+                    iconSize = ContinueReadingButtonIconSizeSmall,
+                    onClick = onClickContinueReading,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
+        }
         Text(
             text = title,
             modifier = Modifier
@@ -366,14 +378,6 @@ fun MangaListItem(
             style = MaterialTheme.typography.bodyMedium,
         )
         BadgeGroup(content = badge)
-        if (onClickContinueReading != null) {
-            ContinueReadingButton(
-                size = ContinueReadingButtonSizeSmall,
-                iconSize = ContinueReadingButtonIconSizeSmall,
-                onClick = onClickContinueReading,
-                modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
-            )
-        }
     }
 }
 
@@ -402,3 +406,10 @@ private fun ContinueReadingButton(
         }
     }
 }
+
+// SY -->
+private fun continueReadingTopEndInset(shown: Boolean): Dp {
+    if (!shown) return 0.dp
+    return ContinueReadingButtonSizeLarge + ContinueReadingButtonGridPadding + ContinueReadingButtonGap - 4.dp
+}
+// SY <--
