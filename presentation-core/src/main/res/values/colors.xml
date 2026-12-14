@@ -26,6 +26,8 @@
     <color name="md_black_1000_12">#1F000000</color>
     <color name="md_white_1000_12">#1FFFFFFF</color>
 
-    <color name="ic_launcher_background">#232B30</color>
+    <!-- SY -->
+    <color name="ic_launcher_background">#2A2856</color>
+    <!-- SY end -->
 
 </resources>
