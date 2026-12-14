@@ -119,6 +119,18 @@ class ReaderPreferences(
 
     val skipDupe: Preference<Boolean> = preferenceStore.getBoolean("skip_dupe", false)
 
+    // SY -->
+    enum class DuplicateChapterScan {
+        SAME_SCAN,
+        DOWNLOADED,
+    }
+
+    val duplicateChapterScan: Preference<DuplicateChapterScan> = preferenceStore.getEnum(
+        "duplicate_chapter_scan",
+        DuplicateChapterScan.SAME_SCAN,
+    )
+    // SY <--
+
     val webtoonDisableZoomOut: Preference<Boolean> = preferenceStore.getBoolean("webtoon_disable_zoom_out", false)
 
     // endregion

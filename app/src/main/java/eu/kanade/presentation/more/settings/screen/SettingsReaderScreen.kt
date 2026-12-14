@@ -176,6 +176,9 @@ data object SettingsReaderScreen : SearchableSettings {
 
     @Composable
     private fun getReadingGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        // SY -->
+        val skipDupe by readerPreferences.skipDupe.collectAsState()
+        // SY <--
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_reading),
             preferenceItems = listOf(
@@ -191,6 +194,19 @@ data object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.skipDupe,
                     title = stringResource(MR.strings.pref_skip_dupe_chapters),
                 ),
+                // SY -->
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.duplicateChapterScan,
+                    entries = mapOf(
+                        ReaderPreferences.DuplicateChapterScan.SAME_SCAN to
+                            stringResource(SYMR.strings.pref_dupe_chapter_same_scan),
+                        ReaderPreferences.DuplicateChapterScan.DOWNLOADED to
+                            stringResource(SYMR.strings.pref_dupe_chapter_downloaded),
+                    ),
+                    title = stringResource(SYMR.strings.pref_dupe_chapter_scan),
+                    visible = skipDupe,
+                ),
+                // SY <--
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.alwaysShowChapterTransition,
                     title = stringResource(MR.strings.pref_always_show_chapter_transition),

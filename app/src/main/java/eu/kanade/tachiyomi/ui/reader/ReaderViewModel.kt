@@ -348,7 +348,23 @@ class ReaderViewModel(
             .sortedWith(getChapterSort(manga, sortDescending = false))
             .run {
                 if (readerPreferences.skipDupe.get()) {
-                    removeDuplicates(selectedChapter)
+                    // SY -->
+                    if (
+                        readerPreferences.duplicateChapterScan.get() ==
+                        ReaderPreferences.DuplicateChapterScan.DOWNLOADED
+                    ) {
+                        val downloadedIds = mapNotNullTo(HashSet()) { chapter ->
+                            chapter.id.takeIf { isChapterDownloaded(chapter) }
+                        }
+                        removeDuplicates(
+                            currentChapter = selectedChapter,
+                            preferDownloaded = true,
+                            downloadedIds = downloadedIds,
+                        )
+                    } else {
+                        // SY <--
+                        removeDuplicates(selectedChapter)
+                    }
                 } else {
                     this
                 }
@@ -728,7 +744,32 @@ class ReaderViewModel(
 
             val chaptersToDownload = getNextChapters.await(manga.id, nextChapter.id).run {
                 if (readerPreferences.skipDupe.get()) {
-                    removeDuplicates(nextChapter)
+                    // SY -->
+                    if (
+                        readerPreferences.duplicateChapterScan.get() ==
+                        ReaderPreferences.DuplicateChapterScan.DOWNLOADED
+                    ) {
+                        val downloadedIds = mapNotNullTo(HashSet()) { chapter ->
+                            val chapterManga = mangas[chapter.mangaId] ?: return@mapNotNullTo null
+                            chapter.id.takeIf {
+                                downloadManager.isChapterDownloaded(
+                                    chapterName = chapter.name,
+                                    chapterScanlator = chapter.scanlator,
+                                    chapterUrl = chapter.url,
+                                    mangaTitle = chapterManga.ogTitle,
+                                    sourceId = chapterManga.source,
+                                )
+                            }
+                        }
+                        removeDuplicates(
+                            currentChapter = nextChapter,
+                            preferDownloaded = true,
+                            downloadedIds = downloadedIds,
+                        )
+                    } else {
+                        // SY <--
+                        removeDuplicates(nextChapter)
+                    }
                 } else {
                     this
                 }

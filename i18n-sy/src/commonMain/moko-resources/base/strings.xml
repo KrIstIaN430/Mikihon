@@ -768,5 +768,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="download_scan_already_exists_title">Downloaded scan already exists</string>
     <string name="download_scan_already_exists">A downloaded scan already exists for this chapter</string>
     <string name="download_scan_continue">Continue</string>
+    <string name="pref_dupe_chapter_scan">Duplicate chapter to open</string>
+    <string name="pref_dupe_chapter_same_scan">Same scan</string>
+    <string name="pref_dupe_chapter_downloaded">Downloaded scan</string>
     <string name="exception_untrusted_network">This network is not trusted. If it inspects HTTPS, install its certificate and try again</string>
 </resources>
