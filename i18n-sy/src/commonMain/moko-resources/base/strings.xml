@@ -758,5 +758,15 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="hidden_library_change_pin">Change PIN</string>
     <string name="hidden_library_unlock_biometrics">Unlock with biometrics</string>
     <string name="hidden_library_unlock_biometrics_summary">Fingerprint or face opens the hidden library</string>
+
+    <!-- Download -->
+    <string name="download_scan_title">Scan priority</string>
+    <string name="download_scan_priority">Drag so the scan you want most is at the top. If a chapter does not have that scan, the next one down is used.</string>
+    <string name="download_scan_chapter">Chapter %1$s</string>
+    <string name="download_scan_chapter_manga">Chapter %1$s · %2$s</string>
+    <string name="download_scan_apply_to_all">Do this for all</string>
+    <string name="download_scan_already_exists_title">Downloaded scan already exists</string>
+    <string name="download_scan_already_exists">A downloaded scan already exists for this chapter</string>
+    <string name="download_scan_continue">Continue</string>
     <string name="exception_untrusted_network">This network is not trusted. If it inspects HTTPS, install its certificate and try again</string>
 </resources>

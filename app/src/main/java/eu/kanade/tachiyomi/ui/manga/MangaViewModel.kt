@@ -119,9 +119,14 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.model.NoChaptersException
+import tachiyomi.domain.chapter.service.ScanDownloadSession
+import tachiyomi.domain.chapter.service.ScanDownloadStep
 import tachiyomi.domain.chapter.service.calculateChapterGap
+import tachiyomi.domain.chapter.service.downloadedChapterNumbers
+import tachiyomi.domain.chapter.service.excludingDownloadedChapterNumbers
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.chapter.service.missingChaptersCount
+import tachiyomi.domain.chapter.service.nextDistinctChapterGroups
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
@@ -259,6 +264,10 @@ class MangaViewModel(
     // SY <--
 
     private val dialog = MutableStateFlow<Dialog?>(null)
+
+    // SY -->
+    private var downloadScanSession: ScanDownloadSession? = null
+    // SY <--
 
     private val isRefreshingData = MutableStateFlow(false)
 
@@ -1114,14 +1123,19 @@ class MangaViewModel(
     ) {
         when (action) {
             ChapterDownloadAction.START -> {
-                startDownload(items.map { it.chapter }, false)
-                if (items.any { it.downloadState == Download.State.ERROR }) {
-                    downloadManager.startDownloads()
-                }
+                downloadChaptersUnlessScanExists(
+                    chapters = items.map { it.chapter },
+                    startNow = false,
+                    restartErrored = items.any { it.downloadState == Download.State.ERROR },
+                )
             }
             ChapterDownloadAction.START_NOW -> {
                 val chapter = items.singleOrNull()?.chapter ?: return
-                startDownload(listOf(chapter), true)
+                downloadChaptersUnlessScanExists(
+                    chapters = listOf(chapter),
+                    startNow = true,
+                    restartErrored = false,
+                )
             }
             ChapterDownloadAction.CANCEL -> {
                 val chapterId = items.singleOrNull()?.id ?: return
@@ -1134,6 +1148,9 @@ class MangaViewModel(
     }
 
     fun runDownloadAction(action: DownloadAction) {
+        // SY -->
+        if (downloadDistinctNextChapters(action)) return
+        // SY <--
         val chaptersToDownload = when (action) {
             DownloadAction.NEXT_1_CHAPTER -> getUnreadChaptersSorted().take(1)
             DownloadAction.NEXT_5_CHAPTERS -> getUnreadChaptersSorted().take(5)
@@ -1146,6 +1163,125 @@ class MangaViewModel(
             startDownload(chaptersToDownload, false)
         }
     }
+
+    // SY -->
+
+    /**
+     * @return true when [action] is a next-N or unread download, including when there is nothing to queue.
+     */
+    private fun downloadDistinctNextChapters(action: DownloadAction): Boolean {
+        val amount = when (action) {
+            DownloadAction.NEXT_1_CHAPTER -> 1
+            DownloadAction.NEXT_5_CHAPTERS -> 5
+            DownloadAction.NEXT_10_CHAPTERS -> 10
+            DownloadAction.NEXT_25_CHAPTERS -> 25
+            DownloadAction.UNREAD_CHAPTERS -> null
+            else -> return false
+        }
+        if (downloadScanSession != null) cancelDownloadScan()
+        val groups = getUnreadChaptersSorted()
+            .excludingDownloadedChapterNumbers(downloadedChapterNumbersOnScreen())
+            .nextDistinctChapterGroups(amount)
+        if (groups.isEmpty()) return true
+        val session = ScanDownloadSession(groups)
+        when (val step = session.nextStep()) {
+            is ScanDownloadStep.Ready -> {
+                if (step.chapters.isNotEmpty()) startDownload(step.chapters, false)
+            }
+            is ScanDownloadStep.Ask -> {
+                downloadScanSession = session
+                dialog.value = step.toDownloadScanDialog()
+            }
+        }
+        return true
+    }
+
+    fun confirmDownloadScan(priority: List<String?>) {
+        val session = downloadScanSession ?: return
+        val ready = session.applyPriority(priority)
+        downloadScanSession = null
+        dialog.value = null
+        if (ready.chapters.isNotEmpty()) startDownload(ready.chapters, false)
+    }
+
+    fun cancelDownloadScan() {
+        val chapters = downloadScanSession?.cancel().orEmpty()
+        downloadScanSession = null
+        if (dialog.value is Dialog.DownloadScan) dialog.value = null
+        if (chapters.isNotEmpty()) startDownload(chapters, false)
+    }
+
+    private fun ScanDownloadStep.Ask.toDownloadScanDialog(): Dialog.DownloadScan {
+        return Dialog.DownloadScan(options = scanlators)
+    }
+
+    private fun downloadedChapterNumbersOnScreen(): Set<Double> {
+        val chapters = allChapters.orEmpty()
+        return downloadedChapterNumbers(
+            chapters = chapters.map { it.chapter },
+            downloadedIds = chapters.mapNotNullTo(mutableSetOf()) { item ->
+                item.chapter.id.takeIf { item.downloadState == Download.State.DOWNLOADED }
+            },
+        )
+    }
+
+    private fun downloadChaptersUnlessScanExists(
+        chapters: List<Chapter>,
+        startNow: Boolean,
+        restartErrored: Boolean,
+    ) {
+        val downloadedIdsByNumber = allChapters.orEmpty()
+            .filter { it.downloadState == Download.State.DOWNLOADED && it.chapter.isRecognizedNumber }
+            .groupBy({ it.chapter.chapterNumber }, { it.chapter.id })
+        val conflicting = chapters.filter { chapter ->
+            val downloadedIds = downloadedIdsByNumber[chapter.chapterNumber].orEmpty()
+            chapter.isRecognizedNumber && downloadedIds.any { it != chapter.id }
+        }
+        if (conflicting.isEmpty()) {
+            queueChapterDownload(chapters, startNow, restartErrored)
+            return
+        }
+        val conflictingIds = conflicting.mapTo(HashSet()) { it.id }
+        dialog.value = Dialog.DownloadExistingScan(
+            conflicting = conflicting,
+            remaining = chapters.filter { it.id !in conflictingIds },
+            startNow = startNow,
+            restartErrored = restartErrored,
+        )
+    }
+
+    fun confirmDownloadExistingScan() {
+        val request = dialog.value as? Dialog.DownloadExistingScan ?: return
+        dialog.value = null
+        queueChapterDownload(
+            chapters = request.conflicting + request.remaining,
+            startNow = request.startNow,
+            restartErrored = request.restartErrored,
+        )
+    }
+
+    fun skipDownloadExistingScan() {
+        val request = dialog.value as? Dialog.DownloadExistingScan ?: return
+        dialog.value = null
+        queueChapterDownload(
+            chapters = request.remaining,
+            startNow = false,
+            restartErrored = request.restartErrored,
+        )
+    }
+
+    private fun queueChapterDownload(
+        chapters: List<Chapter>,
+        startNow: Boolean,
+        restartErrored: Boolean,
+    ) {
+        if (chapters.isEmpty()) return
+        startDownload(chapters, startNow)
+        if (!startNow && restartErrored) {
+            downloadManager.startDownloads()
+        }
+    }
+    // SY <--
 
     private fun cancelDownload(chapterId: Long) {
         val activeDownload = downloadManager.getQueuedDownloadOrNull(chapterId) ?: return
@@ -1491,6 +1627,15 @@ class MangaViewModel(
             val chapter: Chapter,
             val sources: List<MergedSourceOption>,
         ) : Dialog
+        data class DownloadScan(
+            val options: List<String?>,
+        ) : Dialog
+        data class DownloadExistingScan(
+            val conflicting: List<Chapter>,
+            val remaining: List<Chapter>,
+            val startNow: Boolean,
+            val restartErrored: Boolean,
+        ) : Dialog
         // SY <--
 
         data object SettingsSheet : Dialog
@@ -1498,6 +1643,16 @@ class MangaViewModel(
     }
 
     fun dismissDialog() {
+        // SY -->
+        if (dialog.value is Dialog.DownloadScan) {
+            cancelDownloadScan()
+            return
+        }
+        if (dialog.value is Dialog.DownloadExistingScan) {
+            skipDownloadExistingScan()
+            return
+        }
+        // SY <--
         dialog.value = null
     }
 

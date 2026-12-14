@@ -94,6 +94,11 @@ import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.service.ScanDownloadSession
+import tachiyomi.domain.chapter.service.ScanDownloadStep
+import tachiyomi.domain.chapter.service.downloadedChapterNumbers
+import tachiyomi.domain.chapter.service.excludingDownloadedChapterNumbers
+import tachiyomi.domain.chapter.service.nextDistinctChapterGroups
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryGroup
@@ -168,6 +173,11 @@ class LibraryViewModel(
     private val selection = MutableStateFlow(emptySet</* Manga */ Long>())
 
     private val dialog = MutableStateFlow<Dialog?>(null)
+
+    // SY -->
+    private val scanDownloadQueue = ArrayDeque<PendingDistinctDownload>()
+    private var scanDownloadGeneration = 0
+    // SY <--
 
     private val activeCategoryIndex = MutableStateFlow(libraryPreferences.lastUsedCategory.get())
 
@@ -821,6 +831,10 @@ class LibraryViewModel(
 
     private fun downloadNextChapters(amount: Int?) {
         val mangas = selectedManga
+        // SY -->
+        downloadDistinctNextChapters(mangas, amount)
+        return
+        // SY <--
         appScope.launch {
             mangas.forEach { manga ->
                 // SY -->
@@ -849,6 +863,128 @@ class LibraryViewModel(
             }
         }
     }
+
+    // SY -->
+    private class PendingDistinctDownload(
+        val title: String,
+        val session: ScanDownloadSession,
+        val targets: Map<Long, Manga>,
+    )
+
+    private fun downloadDistinctNextChapters(mangas: List<Manga>, amount: Int?) {
+        val generation = ++scanDownloadGeneration
+        viewModelScope.launch {
+            cancelDownloadScan()
+            if (generation != scanDownloadGeneration) return@launch
+            val pending = withContext(Dispatchers.IO) {
+                mangas.mapNotNull { manga -> prepareDistinctDownload(manga, amount) }
+            }
+            if (generation != scanDownloadGeneration) return@launch
+            scanDownloadQueue.addAll(pending)
+            advanceScanDownloads()
+        }
+    }
+
+    private suspend fun prepareDistinctDownload(manga: Manga, amount: Int?): PendingDistinctDownload? {
+        val targets = if (manga.source == MERGED_SOURCE_ID) {
+            getMergedMangaById.await(manga.id).associateBy { it.id }
+        } else {
+            mapOf(manga.id to manga)
+        }
+        val catalog = if (manga.source == MERGED_SOURCE_ID) {
+            getMergedChaptersByMangaId.await(manga.id, dedupe = false)
+        } else {
+            getChaptersByMangaId.await(manga.id)
+        }
+        val downloadedNumbers = downloadedChapterNumbers(
+            chapters = catalog,
+            downloadedIds = downloadedIdsOf(catalog, targets),
+        )
+        val chapters = availableDownloadChapters(getNextChapters.await(manga.id), targets)
+            .excludingDownloadedChapterNumbers(downloadedNumbers)
+        val groups = chapters.nextDistinctChapterGroups(amount)
+        if (groups.isEmpty()) return null
+        return PendingDistinctDownload(
+            title = manga.title,
+            session = ScanDownloadSession(groups),
+            targets = targets,
+        )
+    }
+
+    private fun availableDownloadChapters(
+        chapters: List<Chapter>,
+        owners: Map<Long, Manga>,
+    ): List<Chapter> {
+        val queued = downloadManager.getQueuedDownloadsByChapterId()
+        val downloadedIds = downloadedIdsOf(chapters, owners)
+        return chapters.filter { chapter ->
+            chapter.mangaId in owners &&
+                chapter.id !in queued &&
+                chapter.id !in downloadedIds
+        }
+    }
+
+    private fun downloadedIdsOf(chapters: List<Chapter>, owners: Map<Long, Manga>): Set<Long> {
+        val downloadedIds = mutableSetOf<Long>()
+        chapters.groupBy { it.mangaId }.forEach { (mangaId, group) ->
+            val owner = owners[mangaId] ?: return@forEach
+            downloadedIds += downloadManager.getDownloadedChapterIds(group, owner)
+        }
+        return downloadedIds
+    }
+
+    private fun advanceScanDownloads() {
+        while (scanDownloadQueue.isNotEmpty()) {
+            val current = scanDownloadQueue.first()
+            when (val step = current.session.nextStep()) {
+                is ScanDownloadStep.Ready -> {
+                    scanDownloadQueue.removeFirst()
+                    enqueueDistinctDownload(current, step.chapters)
+                }
+                is ScanDownloadStep.Ask -> {
+                    dialog.update { step.toDownloadScanDialog(current.title) }
+                    return
+                }
+            }
+        }
+        dialog.update { current ->
+            if (current is Dialog.DownloadScan) null else current
+        }
+    }
+
+    fun confirmDownloadScan(priority: List<String?>) {
+        val current = scanDownloadQueue.firstOrNull() ?: return
+        val ready = current.session.applyPriority(priority)
+        scanDownloadQueue.removeFirst()
+        enqueueDistinctDownload(current, ready.chapters)
+        advanceScanDownloads()
+    }
+
+    fun cancelDownloadScan() {
+        val current = scanDownloadQueue.firstOrNull()
+        val chapters = current?.session?.cancel().orEmpty()
+        scanDownloadQueue.clear()
+        if (dialog.value is Dialog.DownloadScan) dialog.update { null }
+        if (current != null) enqueueDistinctDownload(current, chapters)
+    }
+
+    private fun enqueueDistinctDownload(pending: PendingDistinctDownload, chapters: List<Chapter>) {
+        if (chapters.isEmpty()) return
+        appScope.launch {
+            chapters.groupBy { it.mangaId }.forEach { (mangaId, group) ->
+                val target = pending.targets[mangaId] ?: return@forEach
+                downloadManager.downloadChapters(target, group)
+            }
+        }
+    }
+
+    private fun ScanDownloadStep.Ask.toDownloadScanDialog(mangaTitle: String): Dialog.DownloadScan {
+        return Dialog.DownloadScan(
+            mangaTitle = mangaTitle,
+            options = scanlators,
+        )
+    }
+    // SY <--
 
     private fun downloadBookmarkedChapters() {
         val mangas = selectedManga
@@ -1258,6 +1394,12 @@ class LibraryViewModel(
     }
 
     fun closeDialog() {
+        // SY -->
+        if (dialog.value is Dialog.DownloadScan) {
+            cancelDownloadScan()
+            return
+        }
+        // SY <--
         dialog.update { null }
     }
 
@@ -1275,6 +1417,10 @@ class LibraryViewModel(
         data object SyncFavoritesConfirm : Dialog
         data class RecommendationSearchSheet(val manga: List<Manga>) : Dialog
         data class MergeFinished(val entries: List<Manga>, val mergedMangaId: Long) : Dialog
+        data class DownloadScan(
+            val mangaTitle: String,
+            val options: List<String?>,
+        ) : Dialog
         // SY <--
     }
 

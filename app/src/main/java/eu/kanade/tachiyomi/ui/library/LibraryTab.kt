@@ -44,6 +44,7 @@ import eu.kanade.presentation.library.components.MergeFinishedDialog
 import eu.kanade.presentation.library.components.SyncFavoritesConfirmDialog
 import eu.kanade.presentation.library.components.SyncFavoritesProgressDialog
 import eu.kanade.presentation.library.components.SyncFavoritesWarningDialog
+import eu.kanade.presentation.manga.components.DownloadScanChoiceDialog
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
@@ -461,6 +462,14 @@ fun LibraryTab() {
                     }
                     navigateToMerged()
                 },
+            )
+        }
+        is LibraryViewModel.Dialog.DownloadScan -> {
+            DownloadScanChoiceDialog(
+                mangaTitle = dialog.mangaTitle,
+                scanlators = dialog.options,
+                onDismissRequest = viewModel::cancelDownloadScan,
+                onConfirm = viewModel::confirmDownloadScan,
             )
         }
         // SY <--

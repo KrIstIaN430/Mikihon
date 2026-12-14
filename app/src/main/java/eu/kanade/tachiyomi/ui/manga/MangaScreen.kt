@@ -33,6 +33,8 @@ import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
+import eu.kanade.presentation.manga.components.DownloadExistingScanDialog
+import eu.kanade.presentation.manga.components.DownloadScanChoiceDialog
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
@@ -440,6 +442,20 @@ fun MangaScreen(
                 sources = dialog.sources,
                 onDismissRequest = viewModel::dismissDialog,
                 onSourceSelected = viewModel::checkChapterFromSource,
+            )
+        }
+        is MangaViewModel.Dialog.DownloadScan -> {
+            DownloadScanChoiceDialog(
+                mangaTitle = null,
+                scanlators = dialog.options,
+                onDismissRequest = viewModel::dismissDialog,
+                onConfirm = viewModel::confirmDownloadScan,
+            )
+        }
+        is MangaViewModel.Dialog.DownloadExistingScan -> {
+            DownloadExistingScanDialog(
+                onDismissRequest = viewModel::skipDownloadExistingScan,
+                onConfirm = viewModel::confirmDownloadExistingScan,
             )
         }
         // SY <--
