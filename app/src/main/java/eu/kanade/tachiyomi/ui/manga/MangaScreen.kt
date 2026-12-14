@@ -236,6 +236,7 @@ fun MangaScreen(
         // SY -->
         onMetadataViewerClicked = { openMetadataViewer(navigator, successState.manga) },
         onEditInfoClicked = viewModel::showEditMangaInfoDialog,
+        onManualStatusSelected = viewModel::setManualStatus,
         onRecommendClicked = {
             openRecommends(navigator, viewModel.source?.getMainSource(), successState.manga)
         },

@@ -381,6 +381,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="entry_description">Description</string>
     <string name="entry_tags">Tags</string>
     <string name="source_value_hint">Source: %1$s</string>
+    <string name="status_use_source">Use source status</string>
 
     <!-- Browse -->
     <!-- Sources Tab -->

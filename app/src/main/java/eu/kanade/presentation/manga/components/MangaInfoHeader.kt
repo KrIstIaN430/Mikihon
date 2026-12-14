@@ -7,6 +7,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +70,7 @@ import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.components.RadioMenuItem
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
@@ -110,6 +112,7 @@ import tachiyomi.presentation.core.util.secondaryItemAlpha
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
+import androidx.compose.material3.DropdownMenu as MaterialDropdownMenu
 
 @Composable
 fun MangaInfoBox(
@@ -121,6 +124,9 @@ fun MangaInfoBox(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    // SY -->
+    onStatusSelected: (Long?) -> Unit,
+    // SY <--
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -159,6 +165,9 @@ fun MangaInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    // SY -->
+                    onStatusSelected = onStatusSelected,
+                    // SY <--
                 )
             } else {
                 MangaAndSourceTitlesLarge(
@@ -169,6 +178,9 @@ fun MangaInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    // SY -->
+                    onStatusSelected = onStatusSelected,
+                    // SY <--
                 )
             }
         }
@@ -405,6 +417,9 @@ private fun MangaAndSourceTitlesLarge(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    // SY -->
+    onStatusSelected: (Long?) -> Unit,
+    // SY <--
 ) {
     Column(
         modifier = Modifier
@@ -432,6 +447,10 @@ private fun MangaAndSourceTitlesLarge(
             isStubSource = isStubSource,
             doSearch = doSearch,
             textAlign = TextAlign.Center,
+            // SY -->
+            manualStatus = manga.userStatus,
+            onStatusSelected = onStatusSelected,
+            // SY <--
         )
     }
 }
@@ -445,6 +464,9 @@ private fun MangaAndSourceTitlesSmall(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    // SY -->
+    onStatusSelected: (Long?) -> Unit,
+    // SY <--
 ) {
     Row(
         modifier = Modifier
@@ -476,6 +498,10 @@ private fun MangaAndSourceTitlesSmall(
                 sourceName = sourceName,
                 isStubSource = isStubSource,
                 doSearch = doSearch,
+                // SY -->
+                manualStatus = manga.userStatus,
+                onStatusSelected = onStatusSelected,
+                // SY <--
             )
         }
     }
@@ -492,6 +518,10 @@ private fun ColumnScope.MangaContentInfo(
     isStubSource: Boolean,
     doSearch: (query: String, global: Boolean) -> Unit,
     textAlign: TextAlign? = LocalTextStyle.current.textAlign,
+    // SY -->
+    manualStatus: Long?,
+    onStatusSelected: (Long?) -> Unit,
+    // SY <--
 ) {
     val context = LocalContext.current
     Text(
@@ -573,35 +603,71 @@ private fun ColumnScope.MangaContentInfo(
         modifier = Modifier.secondaryItemAlpha(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = when (status) {
-                SManga.ONGOING.toLong() -> MaterialSymbols.Rounded.Schedule
-                SManga.COMPLETED.toLong() -> MaterialSymbols.Rounded.DoneAll
-                SManga.LICENSED.toLong() -> MaterialSymbols.Rounded.AttachMoney
-                SManga.PUBLISHING_FINISHED.toLong() -> MaterialSymbols.Rounded.Check
-                SManga.CANCELLED.toLong() -> MaterialSymbols.Rounded.Close
-                SManga.ON_HIATUS.toLong() -> MaterialSymbols.RoundedFilled.Pause
-                else -> MaterialSymbols.Rounded.Block
-            },
-            contentDescription = null,
-            modifier = Modifier
-                .padding(end = 4.dp)
-                .size(16.dp),
-        )
+        // SY -->
+        var statusMenuExpanded by remember { mutableStateOf(false) }
+        Box {
+            Row(
+                modifier = Modifier.clickable { statusMenuExpanded = true },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // SY <--
+                Icon(
+                    imageVector = when (status) {
+                        SManga.ONGOING.toLong() -> MaterialSymbols.Rounded.Schedule
+                        SManga.COMPLETED.toLong() -> MaterialSymbols.Rounded.DoneAll
+                        SManga.LICENSED.toLong() -> MaterialSymbols.Rounded.AttachMoney
+                        SManga.PUBLISHING_FINISHED.toLong() -> MaterialSymbols.Rounded.Check
+                        SManga.CANCELLED.toLong() -> MaterialSymbols.Rounded.Close
+                        SManga.ON_HIATUS.toLong() -> MaterialSymbols.RoundedFilled.Pause
+                        else -> MaterialSymbols.Rounded.Block
+                    },
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(16.dp),
+                )
+                Text(
+                    text = when (status) {
+                        SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
+                        SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
+                        SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
+                        SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
+                        SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
+                        SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
+                        else -> stringResource(MR.strings.unknown)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                )
+                // SY -->
+            }
+            MaterialDropdownMenu(
+                expanded = statusMenuExpanded,
+                onDismissRequest = { statusMenuExpanded = false },
+            ) {
+                ManualStatusChoices.forEach { (value, label) ->
+                    RadioMenuItem(
+                        text = { Text(stringResource(label)) },
+                        isChecked = manualStatus == value.toLong(),
+                        onClick = {
+                            statusMenuExpanded = false
+                            onStatusSelected(value.toLong())
+                        },
+                    )
+                }
+                RadioMenuItem(
+                    text = { Text(stringResource(SYMR.strings.status_use_source)) },
+                    isChecked = manualStatus == null,
+                    onClick = {
+                        statusMenuExpanded = false
+                        onStatusSelected(null)
+                    },
+                )
+            }
+        }
+        // SY <--
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            Text(
-                text = when (status) {
-                    SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
-                    SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
-                    SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
-                    SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
-                    SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
-                    SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
-                    else -> stringResource(MR.strings.unknown)
-                },
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
             DotSeparatorText()
             if (isStubSource) {
                 Icon(
@@ -626,6 +692,15 @@ private fun ColumnScope.MangaContentInfo(
 }
 
 private fun Source.query(): String = """src:"$name" lang:$lang""".takeIf { name.isNotBlank() } ?: "srcid:$id"
+
+// SY -->
+private val ManualStatusChoices = listOf(
+    SManga.ONGOING to MR.strings.ongoing,
+    SManga.ON_HIATUS to MR.strings.on_hiatus,
+    SManga.CANCELLED to MR.strings.cancelled,
+    SManga.COMPLETED to MR.strings.completed,
+)
+// SY <--
 
 @Composable
 private fun descriptionAnnotator(loadImages: Boolean, linkStyle: SpanStyle) = remember(loadImages, linkStyle) {

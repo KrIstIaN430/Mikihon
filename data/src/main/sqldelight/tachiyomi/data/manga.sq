@@ -183,7 +183,9 @@ SELECT
 FROM manga
 WHERE state_chapter_next_update >= :startOfDay
 AND user_favorite_at IS NOT NULL
-AND remote_status IN :statuses
+-- SY -->
+AND coalesce(user_status, remote_status) IN :statuses
+-- SY <--
 AND (
     -- includedEmpty being true expresses "don't care" state and bypasses the membership filter
     :includedEmpty

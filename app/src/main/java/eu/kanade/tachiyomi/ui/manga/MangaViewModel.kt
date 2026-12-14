@@ -664,6 +664,16 @@ class MangaViewModel(
                     )
                     // SY <--
                 }
+                setMangaUserInfo.set(
+                    mangaId = manga.id,
+                    title = manga.userTitle,
+                    author = manga.userAuthor,
+                    artist = manga.userArtist,
+                    thumbnailUrl = manga.userThumbnailUrl,
+                    description = manga.userDescription,
+                    genre = manga.userGenre,
+                    status = status,
+                )
             } else {
                 val genre = if (!tags.isNullOrEmpty() && tags != state.manga.ogGenre) {
                     tags
@@ -678,11 +688,27 @@ class MangaViewModel(
                     thumbnailUrl = thumbnailUrl?.trimOrNull(),
                     description = description?.trimOrNull(),
                     genre = genre,
-                    status = status.takeUnless { it == state.manga.ogStatus },
+                    status = status,
                 )
             }
 
             mangaInfoEdits.update { it + 1 }
+        }
+    }
+
+    fun setManualStatus(status: Long?) {
+        val manga = successState?.manga ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            setMangaUserInfo.set(
+                mangaId = manga.id,
+                title = manga.userTitle,
+                author = manga.userAuthor,
+                artist = manga.userArtist,
+                thumbnailUrl = manga.userThumbnailUrl,
+                description = manga.userDescription,
+                genre = manga.userGenre,
+                status = status,
+            )
         }
     }
 

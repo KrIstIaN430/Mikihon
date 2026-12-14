@@ -133,7 +133,7 @@ fun EditMangaDialog(
     )
     val tags = remember { manga.genre.orEmpty().dropBlank().toMutableStateList() }
     var statusIndex by remember {
-        mutableIntStateOf(if (manga.status != manga.ogStatus) manga.status.toStatusIndex() else 0)
+        mutableIntStateOf(manga.userStatus?.toStatusIndex() ?: 0)
     }
 
     var showAddTagsDialog by remember { mutableStateOf(false) }

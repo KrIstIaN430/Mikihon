@@ -149,6 +149,7 @@ fun MangaScreen(
     // SY -->
     onMetadataViewerClicked: () -> Unit,
     onEditInfoClicked: () -> Unit,
+    onManualStatusSelected: (Long?) -> Unit,
     onRecommendClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -210,6 +211,7 @@ fun MangaScreen(
             // SY -->
             onMetadataViewerClicked = onMetadataViewerClicked,
             onEditInfoClicked = onEditInfoClicked,
+            onManualStatusSelected = onManualStatusSelected,
             onRecommendClicked = onRecommendClicked,
             onMergedSettingsClicked = onMergedSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -258,6 +260,7 @@ fun MangaScreen(
             // SY -->
             onMetadataViewerClicked = onMetadataViewerClicked,
             onEditInfoClicked = onEditInfoClicked,
+            onManualStatusSelected = onManualStatusSelected,
             onRecommendClicked = onRecommendClicked,
             onMergedSettingsClicked = onMergedSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -316,6 +319,7 @@ private fun MangaScreenSmallImpl(
     // SY -->
     onMetadataViewerClicked: () -> Unit,
     onEditInfoClicked: () -> Unit,
+    onManualStatusSelected: (Long?) -> Unit,
     onRecommendClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -468,6 +472,9 @@ private fun MangaScreenSmallImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            // SY -->
+                            onStatusSelected = onManualStatusSelected,
+                            // SY <--
                         )
                     }
 
@@ -631,6 +638,7 @@ fun MangaScreenLargeImpl(
     // SY -->
     onMetadataViewerClicked: () -> Unit,
     onEditInfoClicked: () -> Unit,
+    onManualStatusSelected: (Long?) -> Unit,
     onRecommendClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -773,6 +781,9 @@ fun MangaScreenLargeImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            // SY -->
+                            onStatusSelected = onManualStatusSelected,
+                            // SY <--
                         )
                         MangaActionRow(
                             favorite = state.manga.favorite,
