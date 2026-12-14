@@ -82,8 +82,25 @@ fun WhatsNewDialog(onDismissRequest: () -> Unit) {
                                 Column(
                                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                                 ) {
-                                    changelog.changelog.forEach {
-                                        Text(text = it, style = MaterialTheme.typography.bodySmall)
+                                    changelog.changelog.forEachIndexed { index, line ->
+                                        val headingPadding = if (index == 0) 0.dp else 12.dp
+                                        when {
+                                            line.heading && line.text.text in sectionLabels -> Text(
+                                                text = line.text,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.padding(top = if (index == 0) 0.dp else 8.dp),
+                                            )
+                                            line.heading -> Text(
+                                                text = line.text,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                modifier = Modifier.padding(top = headingPadding),
+                                            )
+                                            else -> Text(
+                                                text = line.text,
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -98,7 +115,12 @@ fun WhatsNewDialog(onDismissRequest: () -> Unit) {
 
 data class DisplayChangelog(
     val version: String,
-    val changelog: List<AnnotatedString>,
+    val changelog: List<ChangelogLine>,
+)
+
+data class ChangelogLine(
+    val text: AnnotatedString,
+    val heading: Boolean,
 )
 
 @Serializable
@@ -124,39 +146,50 @@ data class ChangelogText(
 
 private const val bullet = "\u2022"
 
+private val sectionLabels = setOf("Added", "Changed", "Fixed", "Removed")
+
+private val wholeBold = Regex("""\[b]([^\[\]]+)\[/b]""")
+
 fun Changelog.toDisplayChangelog(): List<DisplayChangelog> {
-    val prefix = if (bulletedList) bullet + "\t\t" else ""
     return changelogs.map { version ->
         DisplayChangelog(
             version = version.versionName,
             changelog = version.text.mapIndexed { index, changelogText ->
-                buildAnnotatedString {
-                    append(prefix)
-                    var inBBCode = false
-                    var isEscape = false
-                    changelogText.value.forEachIndexed { charIndex, c ->
-                        if (!inBBCode && c == '[') {
-                            inBBCode = true
-                        } else if (inBBCode && c == ']') {
-                            inBBCode = false
-                            isEscape = false
-                        } else if (inBBCode && c == '/') {
-                            isEscape = true
-                        } else if (inBBCode && c == 'b') {
-                            if (isEscape) {
-                                try {
-                                    pop()
-                                } catch (e: IllegalStateException) {
-                                    throw Exception("Exception on ${version.versionName}:$index:$charIndex", e)
+                val trimmed = changelogText.value.trim()
+                val boldLabel = wholeBold.matchEntire(trimmed)?.groupValues?.get(1)
+                // A line that is only a short bold label is a heading, so it is not given a bullet.
+                val heading = boldLabel != null && boldLabel.length <= 24
+                val prefix = if (bulletedList && boldLabel == null) "$bullet\t\t" else ""
+                ChangelogLine(
+                    heading = heading,
+                    text = buildAnnotatedString {
+                        append(prefix)
+                        var inBBCode = false
+                        var isEscape = false
+                        changelogText.value.forEachIndexed { charIndex, c ->
+                            if (!inBBCode && c == '[') {
+                                inBBCode = true
+                            } else if (inBBCode && c == ']') {
+                                inBBCode = false
+                                isEscape = false
+                            } else if (inBBCode && c == '/') {
+                                isEscape = true
+                            } else if (inBBCode && c == 'b') {
+                                if (isEscape) {
+                                    try {
+                                        pop()
+                                    } catch (e: IllegalStateException) {
+                                        throw Exception("Exception on ${version.versionName}:$index:$charIndex", e)
+                                    }
+                                } else {
+                                    pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
                                 }
                             } else {
-                                pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+                                append(c)
                             }
-                        } else {
-                            append(c)
                         }
-                    }
-                }
+                    },
+                )
             },
         )
     }
