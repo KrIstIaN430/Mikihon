@@ -181,7 +181,7 @@ fun AboutScreen() {
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.privacy_policy),
-                    onPreferenceClick = { uriHandler.openUri("https://mihon.app/privacy/") },
+                    onPreferenceClick = { uriHandler.openUri(/* SY --> */ "https://github.com/KrIstIaN430/Mikihon/blob/master/PRIVACY.md" /* SY <-- */) },
                 )
             }
 
