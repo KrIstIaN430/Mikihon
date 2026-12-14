@@ -716,4 +716,5 @@ When this option is disabled, the gestures still work the same way, but those in
 
     <!-- Humanize time -->
     <string name="humanize_fallback">moments ago</string>
+    <string name="exception_untrusted_network">This network is not trusted. If it inspects HTTPS, install its certificate and try again</string>
 </resources>
