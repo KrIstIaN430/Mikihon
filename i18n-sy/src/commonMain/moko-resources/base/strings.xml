@@ -716,5 +716,22 @@ When this option is disabled, the gestures still work the same way, but those in
 
     <!-- Humanize time -->
     <string name="humanize_fallback">moments ago</string>
+
+    <!-- FlareSolverr -->
+    <string name="pref_enable_flare_solverr">Enable FlareSolverr</string>
+    <string name="pref_enable_flare_solverr_summary">Use a FlareSolverr server to bypass Cloudflare challenges. Turn this off to stop using it</string>
+    <string name="pref_flare_solverr_url">FlareSolverr URL</string>
+    <string name="pref_flare_solverr_url_summary">URL of the FlareSolverr instance, for example http://192.168.1.202:8191/v1. It has to share this device\'s public IP address, because Cloudflare ties the clearance cookie to that address</string>
+    <string name="pref_test_flare_solverr_and_update_user_agent">Test FlareSolverr and update user agent</string>
+    <string name="pref_test_flare_solverr_and_update_user_agent_summary">Contact FlareSolverr and, when it answers, use its browser user agent. Restart the app afterwards so every source picks it up</string>
+    <string name="flare_solver_user_agent_update_success">FlareSolverr is working. User agent updated. Restart the app to apply it to every source</string>
+    <string name="flare_solver_update_user_agent_failed">FlareSolverr did not solve the test request. User agent was not changed</string>
+    <string name="flare_solver_error">Could not contact FlareSolverr. Check the URL and that the server is running</string>
+    <string name="flare_solver_user_agent_updated">FlareSolverr updated the user agent. Restart the app to apply it to every source</string>
+    <string name="flare_solver_user_agent_reset">FlareSolverr is unavailable, so the user agent it set was restored. Restart the app to apply it to every source</string>
+    <string name="flare_solver_user_agent_restored">FlareSolverr is off, so the user agent it set was restored. Restart the app to apply it to every source</string>
+    <string name="cloudflare_bypass_in_progress">Bypassing Cloudflare via %1$s · %2$s</string>
+    <string name="cloudflare_bypass_method_flaresolverr">FlareSolverr</string>
+    <string name="cloudflare_bypass_method_webview">WebView</string>
     <string name="exception_untrusted_network">This network is not trusted. If it inspects HTTPS, install its certificate and try again</string>
 </resources>

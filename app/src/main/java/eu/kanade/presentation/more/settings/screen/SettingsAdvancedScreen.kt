@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.network.PREF_DOH_NJALLA
 import eu.kanade.tachiyomi.network.PREF_DOH_QUAD101
 import eu.kanade.tachiyomi.network.PREF_DOH_QUAD9
 import eu.kanade.tachiyomi.network.PREF_DOH_SHECAN
+import eu.kanade.tachiyomi.network.interceptor.FlareSolverr
 import eu.kanade.tachiyomi.source.AndroidSourceManager
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
@@ -69,6 +70,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.OnboardingRoute
 import mihon.core.navigation.SettingsDebugRoute
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -235,6 +237,9 @@ data object SettingsAdvancedScreen : SearchableSettings {
 
         val userAgentPref = networkPreferences.defaultUserAgent
         val userAgent by userAgentPref.collectAsState()
+        // SY -->
+        val enableFlareSolverr by networkPreferences.enableFlareSolverr.collectAsState()
+        // SY <--
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_network),
@@ -316,6 +321,38 @@ data object SettingsAdvancedScreen : SearchableSettings {
                         context.toast(MR.strings.requires_app_restart)
                     },
                 ),
+                // SY -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = networkPreferences.enableFlareSolverr,
+                    title = stringResource(SYMR.strings.pref_enable_flare_solverr),
+                    subtitle = stringResource(SYMR.strings.pref_enable_flare_solverr_summary),
+                    onValueChanged = { enabled ->
+                        if (!enabled && FlareSolverr.restoreReplacedUserAgent(networkPreferences)) {
+                            context.toast(SYMR.strings.flare_solver_user_agent_restored)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = networkPreferences.flareSolverrUrl,
+                    title = stringResource(SYMR.strings.pref_flare_solverr_url),
+                    subtitle = stringResource(SYMR.strings.pref_flare_solverr_url_summary),
+                    visible = enableFlareSolverr,
+                    onValueChanged = { value ->
+                        value.trim().toHttpUrlOrNull() != null
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(SYMR.strings.pref_test_flare_solverr_and_update_user_agent),
+                    subtitle = stringResource(SYMR.strings.pref_test_flare_solverr_and_update_user_agent_summary),
+                    visible = enableFlareSolverr,
+                    onClick = {
+                        scope.launch {
+                            testFlareSolverr(networkPreferences, context)
+                        }
+                    },
+                ),
+                // SY <--
             ),
         )
     }
@@ -760,6 +797,27 @@ data object SettingsAdvancedScreen : SearchableSettings {
                 ),
             ),
         )
+    }
+
+    private suspend fun testFlareSolverr(preferences: NetworkPreferences, context: android.content.Context) {
+        try {
+            val response = withContext(Dispatchers.IO) {
+                FlareSolverr.request(preferences, url = "https://www.google.com/")
+            }
+            val userAgent = response.solution?.userAgent
+            if (response.status == "ok" && !userAgent.isNullOrBlank()) {
+                FlareSolverr.adoptUserAgent(preferences, userAgent)
+                context.toast(SYMR.strings.flare_solver_user_agent_update_success)
+            } else {
+                logcat(LogPriority.ERROR, tag = "FlareSolverr") { "FlareSolverr test failed" }
+                context.toast(SYMR.strings.flare_solver_update_user_agent_failed)
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, tag = "FlareSolverr") {
+                "Failed to contact FlareSolverr (${e.javaClass.simpleName})"
+            }
+            context.toast(SYMR.strings.flare_solver_error)
+        }
     }
 
     private var job: Job? = null

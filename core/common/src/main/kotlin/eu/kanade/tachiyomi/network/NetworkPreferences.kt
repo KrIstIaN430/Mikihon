@@ -25,6 +25,27 @@ class NetworkPreferences(
         isDebugBuild,
     )
 
+    // SY -->
+    val enableFlareSolverr: Preference<Boolean> = preferenceStore.getBoolean("enable_flare_solverr", false)
+
+    val flareSolverrUrl: Preference<String> = preferenceStore.getString(
+        Preference.privateKey("flare_solverr_url"),
+        "http://localhost:8191/v1",
+    )
+
+    /** User agent last applied from a solve, so it can be reverted without touching one the user set. */
+    val flareSolverrUserAgent: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("flare_solverr_user_agent"),
+        "",
+    )
+
+    /** User agent in place before [flareSolverrUserAgent] replaced it. */
+    val flareSolverrPreviousUserAgent: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("flare_solverr_previous_user_agent"),
+        "",
+    )
+    // SY <--
+
     val dohProvider: Preference<Int> = preferenceStore.getInt("doh_provider", -1)
 
     val defaultUserAgent: Preference<String> = preferenceStore.getString(

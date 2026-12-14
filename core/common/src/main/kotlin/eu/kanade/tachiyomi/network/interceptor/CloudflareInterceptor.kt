@@ -14,10 +14,13 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import eu.kanade.tachiyomi.network.AndroidCookieJar
+import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.util.system.isOutdated
 import eu.kanade.tachiyomi.util.system.toWebViewHeaders
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import logcat.LogPriority
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -26,6 +29,7 @@ import okhttp3.Response
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.sy.SYMR
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -36,6 +40,9 @@ import kotlin.concurrent.write
 class CloudflareInterceptor(
     private val context: Context,
     private val cookieManager: AndroidCookieJar,
+    // SY -->
+    private val preferences: NetworkPreferences,
+    // SY <--
     scope: CoroutineScope,
     defaultUserAgentProvider: () -> String,
 ) : WebViewInterceptor(context, scope, defaultUserAgentProvider) {
@@ -45,6 +52,11 @@ class CloudflareInterceptor(
     // Requests to a host share its lock while a challenge is solved under it alone, so concurrent requests wait for
     // one WebView instead of each opening their own
     private val hostLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
+
+    // SY -->
+    // Clearance is bound to the user agent that solved it, which is not always the app default.
+    private val clearanceUserAgent = ConcurrentHashMap<String, String>()
+    // SY <--
 
     private val listenerScript = """
         addEventListener("message", ({data}) => {
@@ -73,22 +85,26 @@ class CloudflareInterceptor(
 
         // write releases the read hold of a request made from within another to the same host, like an extension
         // refreshing a token, which would otherwise wait on itself
-        lock.write {
+        /* SY --> */ val retryRequest = /* SY <-- */ lock.write {
             // Another request may have solved the challenge while this one waited
             if (isCleared(request.url, clearance)) {
                 response.close()
+                // SY -->
+                withCurrentUserAgent(request)
+                // SY <--
             } else {
-                if (!prepareWebView()) return response
+                if (/* SY --> */ !canSolve() /* SY <-- */) return response
                 solve(request, response, clearance)
             }
         }
 
-        return chain.proceed(request)
+        return chain.proceed(/* SY --> */ retryRequest /* SY <-- */)
     }
 
     override fun intercept(chain: Interceptor.Chain, request: Request, response: Response): Response {
-        solve(request, response, clearance(request.url))
-        return chain.proceed(request)
+        // SY -->
+        return chain.proceed(solve(request, response, clearance(request.url)))
+        // SY <--
     }
 
     private fun clearance(url: HttpUrl): String? {
@@ -100,11 +116,24 @@ class CloudflareInterceptor(
         return !clearance.isNullOrBlank() && clearance != previousClearance
     }
 
-    private fun solve(request: Request, response: Response, clearance: String?) {
+    private fun solve(request: Request, response: Response, clearance: String?) /* SY --> */: Request /* SY <-- */ {
         try {
             response.close()
+            // SY -->
+            if (preferences.enableFlareSolverr.get()) {
+                resolveWithFlareSolverr(request, clearance)?.let { return rememberUserAgent(it) }
+                return rememberUserAgent(resolveWithStockUserAgent(request, clearance))
+            }
+            // SY <--
             cookieManager.remove(request.url, COOKIE_NAMES, 0)
-            resolveWithWebView(request, clearance)
+            // SY -->
+            CloudflareBypassStatus.track(request.url.host, CloudflareBypassStatus.Method.WEBVIEW) {
+                // SY <--
+                resolveWithWebView(request, clearance)
+                // SY -->
+            }
+            return rememberUserAgent(request)
+            // SY <--
         }
         // Because OkHttp's enqueue only handles IOExceptions, wrap the exception so that
         // we don't crash the entire app
@@ -114,6 +143,66 @@ class CloudflareInterceptor(
             throw IOException(e)
         }
     }
+
+    // SY -->
+    private fun canSolve(): Boolean = preferences.enableFlareSolverr.get() || prepareWebView()
+
+    /** Waiters retry under the user agent the solve left, because Cloudflare binds the clearance to it. */
+    private fun withCurrentUserAgent(request: Request): Request {
+        val userAgent = clearanceUserAgent[request.url.host]
+            ?: preferences.defaultUserAgent.get().trim()
+        if (request.header("User-Agent") == userAgent) return request
+        return request.newBuilder().header("User-Agent", userAgent).build()
+    }
+
+    private fun rememberUserAgent(request: Request): Request {
+        request.header("User-Agent")?.let { clearanceUserAgent[request.url.host] = it }
+        return request
+    }
+
+    /** Returns the request to retry, or null when the WebView should try instead. */
+    private fun resolveWithFlareSolverr(request: Request, clearance: String?): Request? {
+        val solved = try {
+            CloudflareBypassStatus.track(request.url.host, CloudflareBypassStatus.Method.FLARESOLVERR) {
+                runBlocking { FlareSolverr.resolve(preferences, cookieManager, request) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The exception message includes the solver URL. Log the type only.
+            logcat(LogPriority.WARN) { "FlareSolverr failed (${e.javaClass.simpleName}), falling back to WebView" }
+            null
+        }
+        if (solved != null && !isCleared(request.url, clearance)) {
+            logcat(LogPriority.WARN) { "FlareSolverr did not store a new clearance cookie, falling back to WebView" }
+            return null
+        }
+        if (solved != null && preferences.defaultUserAgent.get().trim() != request.header("User-Agent")) {
+            executor.execute { context.toast(SYMR.strings.flare_solver_user_agent_updated, Toast.LENGTH_LONG) }
+        }
+        return solved
+    }
+
+    /**
+     * WebView fallback. A desktop user agent adopted from the solver makes the Android WebView
+     * fail the challenge, so that user agent is put back first. A user agent this feature did
+     * not set is left alone.
+     */
+    private fun resolveWithStockUserAgent(request: Request, clearance: String?): Request {
+        if (!prepareWebView()) throw CloudflareBypassException("FlareSolverr failed and no WebView is available")
+        val restored = FlareSolverr.restoreReplacedUserAgent(preferences)
+        if (restored) {
+            executor.execute { context.toast(SYMR.strings.flare_solver_user_agent_reset, Toast.LENGTH_LONG) }
+        }
+        val userAgent = preferences.defaultUserAgent.get().trim()
+        val fallbackRequest = request.newBuilder().header("User-Agent", userAgent).build()
+        cookieManager.remove(fallbackRequest.url, COOKIE_NAMES, 0)
+        CloudflareBypassStatus.track(fallbackRequest.url.host, CloudflareBypassStatus.Method.WEBVIEW) {
+            resolveWithWebView(fallbackRequest, clearance)
+        }
+        return fallbackRequest
+    }
+    // SY <--
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun resolveWithWebView(originalRequest: Request, originalClearance: String?) {
@@ -275,6 +364,12 @@ private fun HttpUrl.origin(): String {
 }
 
 private val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
-private val COOKIE_NAMES = listOf("cf_clearance")
 
-private class CloudflareBypassException : Exception()
+/* SY --> */ internal /* SY <-- */ val COOKIE_NAMES = listOf("cf_clearance")
+
+// SY -->
+internal class CloudflareBypassException(
+    message: String = "Error resolving with WebView",
+    cause: Throwable? = null,
+) : Exception(message, cause)
+// SY <--
