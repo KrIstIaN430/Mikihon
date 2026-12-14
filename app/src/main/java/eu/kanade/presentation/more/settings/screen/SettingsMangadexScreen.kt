@@ -170,7 +170,19 @@ data object SettingsMangadexScreen : SearchableSettings {
                             },
                         )
                     },
-                    subcomponent = null,
+                    subcomponent = /* SY --> */ if (loggedIn.isEmpty()) {
+                        {
+                            Text(
+                                text = stringResource(SYMR.strings.mangadex_login_unavailable),
+                                modifier = Modifier
+                                    .padding(horizontal = PrefsHorizontalPadding)
+                                    .secondaryItemAlpha(),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    } else {
+                        null
+                    } /* SY <-- */,
                     onClick = if (loggedIn.isNotEmpty()) {
                         {
                             logoutDialogOpen = true
@@ -183,6 +195,10 @@ data object SettingsMangadexScreen : SearchableSettings {
                             )
                         }
                     },
+                    // SY -->
+                    // Mikihon has no MangaDex API client yet, so a login can't complete. Logging out stays possible.
+                    enabled = loggedIn.isNotEmpty(),
+                    // SY <--
                 )
             },
         )
